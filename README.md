@@ -1,0 +1,198 @@
+# 云效 DevOps
+
+在本地 Codex 聊天里查询云效需求、任务、迭代和工时，登记 GitLab test 分支，并生成可交给 Coding Agent 的开工任务。云效操作通过本机的 `aliyun devops` 执行，GitLab 查询使用 `glab` 或本机 Git 凭据。 [云效 CLI 文档](https://help.aliyun.com/zh/yunxiao/developer-reference/) · [GitLab CLI 文档](https://docs.gitlab.com/cli/)
+
+[在 Codex 中使用](#在-codex-中使用) · [安装与连接](#安装与连接) · [从终端调用](#从终端调用) · [项目结构](#项目结构)
+
+## 在 Codex 中使用
+
+启用「云效 DevOps」后，新开一个本地 Codex 聊天。复制下表的请求，把尖括号内的内容换成实际值。优先粘贴云效分享链接，涉及多个项目时把来源项目或项目集一起说明。
+
+| 要做什么 | 可复制到 Codex 的请求 |
+| --- | --- |
+| 查工作项研发链路 | `$yunxiao:yunxiao-workflow 查 <工作项链接> 的关联需求、子任务、迭代、工时、最新评论和 GitLab MR。` |
+| 承接业务需求 | `$yunxiao:requirement-intake 根据 <业务需求链接>，在 <研发项目> 创建一条技术类需求，并关联原业务需求。` |
+| 拆任务和估时 | `$yunxiao:task-breakdown 根据 <技术需求链接> 拆分子任务，先给出各任务的验收点、负责人和预计工时草稿。` |
+| 补登记 test 分支 | `$yunxiao:sprint-setup 给 <迭代链接> 的 API 补登记 test 分支 <GitLab 分支链接>。` |
+| 排入迭代 | `$yunxiao:sprint-planning 把 <工作项链接> 排入 <迭代链接>，计划开始 <开始日期>，计划完成 <结束日期>。` |
+| 生成开工任务 | `$yunxiao:agent-start 为 <工作项分享链接> 生成开工任务，涉及 API、Web。` |
+| 收尾并录入工时 | `$yunxiao:sprint-closeout 在 <迭代链接> 中将 <任务编号> 设为已完成，实际工时填写 5.5 小时。` |
+| 查评论或发布进展 | `$yunxiao:task-comments 给 <工作项链接> 发布评论「联调已通过，待测试环境回归」。` |
+| 查 GitLab 合并请求 | `$yunxiao:gitlab 核对 <GitLab MR 链接> 的状态、源分支和目标分支。` |
+| 查 Jenkins 构建 | `$yunxiao:yunxiao-workflow 查 <迭代链接> 里 Web 的 test 分支及最新匹配的 Jenkins 构建，Job 是 <Jenkins Job 链接>。` |
+
+需要排查 Flow 时，可以用 `$yunxiao:yunxiao-workflow` 查询指定流水线的运行记录和失败日志。
+
+产品需求来自业务需求池，技术需求在研发项目承接时关联原需求。拆分后可以继续要求把草稿写成子任务，再安排排期。跨项目汇总按实际迭代 ID 查工作项，工时字段和完成状态按各工作项所在项目的配置处理。收尾缺少实际工时的任务会列为待补。
+
+### 登记迭代的 test 分支
+
+新建迭代时提供项目、名称、起止日期和负责人，分支可以一起登记。本轮目标可以一并写进迭代描述。
+
+```text
+$yunxiao:sprint-setup 在 <研发项目> 创建 <迭代名>，起止日期为 <开始日期> 到 <结束日期>，负责人是 <负责人>。API 的 test 分支为 <GitLab 分支链接>。
+```
+
+给已有迭代补登记时，提供迭代链接和各应用的分支链接。也可以分别提供应用名、完整仓库链接和分支名。插件先核对远端分支。补登记提交原迭代名称和新描述，并按毫秒值核对读回的起止时间，同时核对负责人。
+
+分支表保存在云效迭代概览的描述中，每个应用登记一行。
+
+| 应用 | 仓库 | 分支名 |
+| --- | --- | --- |
+| API | `https://gitlab.example.com/example-team/api` | `test-example` |
+
+云效命令行接口的描述上限是 **100 字符**，按整段描述计算。超过上限时，插件会给出网页链接和可复制的完整描述。补登记时在目标迭代的概览中保存描述，新建时在项目的迭代页使用准备好的描述。 [迭代登记技能](skills/sprint-setup/SKILL.md)
+
+### 把开工任务交给 Coding Agent
+
+先把工作项排入迭代，并登记本次涉及的应用。运行 `$yunxiao:agent-start` 时给出工作项**分享链接**和登记时使用的应用名。插件按工作项实际所属的迭代读取分支表，逐个核对 GitLab 远端分支。
+
+结果包含工作项说明、应用仓库、目标 test 分支和合入要求。复制整段给执行任务的 Coding Agent。应用缺少登记或远端分支无法核实时，结果会指出具体的应用或分支。 [开工任务技能](skills/agent-start/SKILL.md)
+
+### 查进行中的迭代与提测证据
+
+```text
+$yunxiao:yunxiao-workflow 查 <研发项目> 进行中的迭代。
+```
+
+插件按迭代状态 `DOING` 查询。接口筛选为空时会逐页检查完整列表。拿到迭代链接后，可以继续查询具体应用和工作项的合入情况。
+
+```text
+$yunxiao:yunxiao-workflow 核对 <迭代链接> 里 API 的 test 分支，给出 <工作项编号> 的合入提交。
+```
+
+报告附工作项链接、远端分支和匹配到的合入提交。测试环境的实际构建号单独展示。要登记已确认的构建号，可用 `$yunxiao:task-comments` 把下面的记录发布到对应工作项，后续查询会按应用和分支关联。
+
+```text
+测试环境构建 | API | <test 分支名> | <环境名> | <实际构建号>
+```
+
+配置 Jenkins Job 后，迭代查询会读取该 Job 最近 50 次构建，按迭代登记的应用仓库和 test 分支匹配 Git checkout。`jenkinsBuilds` 返回最新匹配的构建号、结果、链接及可确定的提交。`testEnvironmentBuilds` 来自工作项里的实际测试环境记录。
+
+## 安装与连接
+
+### 构建并安装插件
+
+在项目根目录执行以下命令。构建需要 Python 3.9 或以上版本，命令行安装使用 Codex CLI。
+
+```bash
+python3 adapters/codex/build.py
+codex plugin marketplace add .
+codex plugin add yunxiao@yunxiao-local
+codex plugin list --marketplace yunxiao-local
+```
+
+更新时重新构建，再运行 `codex plugin add yunxiao@yunxiao-local`。桌面端也可以在构建和注册源后，从插件目录的「云效插件」源安装「云效 DevOps」。 [Codex 本地插件安装](https://developers.openai.com/plugins/build/plugins#how-local-marketplaces-work)
+
+### 配置团队默认值
+
+在 `~/.config/yunxiao-plugin/config.json` 中填写团队的 GitLab 主机和实际云效项目名称。也可以通过 `YUNXIAO_CONFIG_PATH` 指定另一份本地配置。用 `python3 yunxiao_cli.py config` 查看当前生效的值。
+
+```json
+{
+  "gitlabHost": "gitlab.example.com",
+  "businessProject": "产品需求池",
+  "developmentProject": "项目研发"
+}
+```
+
+三个字段均可省略。GitLab 默认使用 `gitlab.com`。省略项目名称时，在请求中提供项目链接或名称。令牌通过本机凭据管理器或环境变量传入。
+
+### 连接云效
+
+安装阿里云 CLI 后，加载云效命令。已经能运行 `aliyun devops version` 时可直接配置凭据。 [阿里云 CLI 安装](https://help.aliyun.com/zh/cli/install-update-alibaba-cloud-cli)
+
+```bash
+aliyun plugin install --names aliyun-cli-devops
+aliyun devops version
+```
+
+在运行 Codex 或共享 CLI 的环境中配置云效变量。中心版使用个人访问令牌和组织 ID，Region 版使用个人访问令牌和实例的 API 接入地址。 [云效 CLI 配置](https://help.aliyun.com/zh/yunxiao/developer-reference/)
+
+| 变量 | 用途 |
+| --- | --- |
+| `ALIBABA_CLOUD_YUNXIAO_ACCESS_TOKEN` | 云效个人访问令牌。 |
+| `ALIBABA_CLOUD_YUNXIAO_ORGANIZATION_ID` | 中心版组织 ID，可在组织管理后台查看，也可用 `aliyun devops base-list-organizations` 查询。 |
+| `ALIBABA_CLOUD_YUNXIAO_API_BASE_URL` | Region 版的 API 接入地址。 |
+
+通过本机凭据管理器或 Shell 环境传入令牌。在 Codex 的本地命令环境中用下面的命令确认可以读取当前用户，再用「查工作项研发链路」试查一条需求或任务。
+
+```bash
+aliyun devops base-get-user-by-token
+```
+
+### 连接企业 GitLab
+
+分支和提交核对可以复用本机 Git 对仓库的读权限。查询远程 MR 详情时，安装 `glab` 并登录企业主机。 [安装 GitLab CLI](https://docs.gitlab.com/cli/) · [GitLab CLI 认证](https://docs.gitlab.com/cli/authentication/)
+
+```bash
+glab auth login --hostname "$gitlab_host"
+glab auth status --hostname "$gitlab_host"
+```
+
+`gitlab_host` 使用 `config` 输出中的 `gitlabHost`。
+
+只查云效时，终端的 `workitem` 命令支持 `--no-gitlab`，仍可查看云效里已有的 MR 链接。
+
+### 连接 Jenkins
+
+Jenkins 查询使用 Python 和 REST API，认证沿用个人 API Token 对应账号的权限。为执行插件的进程提供以下变量。 [Jenkins REST API](https://www.jenkins.io/doc/book/using/remote-access-api/) · [Jenkins 认证](https://www.jenkins.io/doc/book/system-administration/authenticating-scripted-clients/)
+
+| 变量 | 用途 |
+| --- | --- |
+| `JENKINS_URL` | Jenkins 的 HTTPS 根地址，含实例的路径前缀（如有）。 |
+| `JENKINS_USER` | Jenkins 用户 ID。 |
+| `JENKINS_API_TOKEN` | Jenkins 个人 API Token。 |
+| `JENKINS_JOBS` | 可选 JSON 对象，将应用名对应到 Jenkins Job 页面链接，例如 `{"Web":"https://jenkins.example.com/job/web/"}`。 |
+
+应用名使用迭代分支表里的名称。普通流水线填 Job 链接，多分支流水线可填父 Job 链接，插件根据已登记的分支选出对应的子 Job。临时指定或覆盖单个映射时，在 `sprint-query detail` 中传 `--jenkins-job 应用名 Job链接`。
+
+变量写在 `~/.zshrc` 时，可以通过交互式 Zsh 启动查询。将 `cli` 设置为本项目中 `yunxiao_cli.py` 的绝对路径。
+
+```bash
+zsh -ic 'exec python3 "$@"' yunxiao "$cli" jenkins-build --job-url "$job_url"
+```
+
+## 从终端调用
+
+从项目根目录运行。示例中的变量使用实际的云效 ID、分享链接或 GitLab 分支链接。也可以在其他工作目录用 `yunxiao_cli.py` 的绝对路径调用。
+
+```bash
+python3 yunxiao_cli.py --help
+
+python3 yunxiao_cli.py workitem "$workitem_url"
+
+python3 yunxiao_cli.py sprint-query list --project-id "$project_id" --status DOING
+
+python3 yunxiao_cli.py sprint-query detail --project-id "$project_id" \
+  --sprint-id "$sprint_id" --app 'API' --workitem "$workitem_number"
+
+python3 yunxiao_cli.py sprint-query detail --project-id "$project_id" \
+  --sprint-id "$sprint_id" --app 'Web' --jenkins-job 'Web' "$job_url"
+
+python3 yunxiao_cli.py jenkins-build --job-url "$job_url" --number "$build_number"
+
+python3 yunxiao_cli.py sprint-items --sprint-id "$sprint_id" \
+  --project "$source_project_id" --project "$another_source_project_id"
+
+python3 yunxiao_cli.py sprint-setup register --project-id "$project_id" \
+  --sprint-id "$sprint_id" --branch 'API' "$api_branch_url"
+
+python3 yunxiao_cli.py agent-start "$workitem_url" --app 'API' --app 'Web'
+```
+
+`--project-id` 指迭代归属的项目。跨项目汇总时给 `sprint-items` 传多个来源 `--project`，也可以传 `--program` 按项目集汇总。查询提测证据时，`sprint-query detail` 支持 `--source-project`、`--program` 和指向本地仓库的 `--checkout`。查看新建迭代的参数可运行 `python3 yunxiao_cli.py sprint-setup create --help`。
+
+## 项目结构
+
+Codex 加载技能，技能通过共享命令行调用共用的云效、GitLab 和 Jenkins 逻辑。
+
+| 路径 | 职责 |
+| --- | --- |
+| [yunxiao_core/](yunxiao_core/) | 云效、GitLab 和 Jenkins 访问、迭代、分支与开工任务。 |
+| [yunxiao_cli.py](yunxiao_cli.py) | 共享命令行入口。 |
+| [skills/](skills/) | 用户意图、输入和操作步骤。 |
+| [adapters/codex/](adapters/codex/) | Codex 插件清单和打包脚本。 |
+| [.claude-plugin/marketplace.json](.claude-plugin/marketplace.json) | Codex 用于发现本地插件的兼容清单。 |
+
+构建脚本将共享源码和 Codex 清单打包到 `plugins/yunxiao/`。包内原有 `skills/yunxiao-workflow/scripts/` 命令继续转发给共用业务包。

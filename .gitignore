@@ -1,0 +1,4 @@
+/plugins/yunxiao/
+/plugins/.yunxiao-build-*/
+__pycache__/
+*.pyc

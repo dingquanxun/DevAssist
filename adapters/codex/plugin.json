@@ -1,0 +1,24 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "yunxiao",
+  "version": "0.9.0",
+  "description": "通过云效 CLI 协作研发需求和迭代，登记 GitLab test 分支，查询对应的 Jenkins 构建，并生成 Coding Agent 开工任务。",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "云效 DevOps",
+        "shortDescription": "云效需求、任务、迭代与 GitLab 协作",
+        "longDescription": "查询云效工作项的研发链路和 GitLab 合并请求，创建迭代并登记应用的 test 分支，核对该分支在 Jenkins 中的构建，或生成 Coding Agent 开工任务。",
+        "category": "Developer Tools",
+        "defaultPrompt": [
+          "查进行中的云效迭代，核对应用的 test 分支、合入提交和已配置的 Jenkins 构建。",
+          "创建云效迭代并登记各应用的 test 分支，或给已有迭代补登记。",
+          "根据云效工作项链接和涉及的应用，查 test 分支并生成 Coding Agent 开工任务。",
+          "根据这个云效工作项链接，查关联需求、子任务、迭代、工时和 GitLab MR。",
+          "根据业务需求链接，拟一份关联技术需求和任务拆分方案。",
+          "汇总指定迭代里的跨项目工作项、完成状态和待补工时。"
+        ]
+      }
+    }
+  }
+}
