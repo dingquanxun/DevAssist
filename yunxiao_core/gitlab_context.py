@@ -83,8 +83,13 @@ def gitlab_remote_project(remote):
     return None
 
 
-def run_git(*args, timeout=15):
+def run_git(*args, timeout=15, isolated=False):
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_NO_REPLACE_OBJECTS": "1", "GIT_NO_LAZY_FETCH": "1"}
+    if isolated:
+        # A caller running inside a Git hook must not redirect the scratch repository.
+        for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+                    "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_SHALLOW_FILE", "GIT_NAMESPACE", "GIT_PREFIX"):
+            env.pop(key, None)
     env.setdefault("GIT_SSH_COMMAND", "ssh -o BatchMode=yes")
     return subprocess.run(
         ["git", "-c", "credential.interactive=false", *args], stdin=subprocess.DEVNULL,

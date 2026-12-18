@@ -16,6 +16,7 @@
 | 补登记 test 分支 | `$yunxiao:sprint-setup 给 <迭代链接> 的 API 补登记 test 分支 <GitLab 分支链接>。` |
 | 排入迭代 | `$yunxiao:sprint-planning 把 <工作项链接> 排入 <迭代链接>，计划开始 <开始日期>，计划完成 <结束日期>。` |
 | 生成开工任务 | `$yunxiao:agent-start 为 <工作项分享链接> 生成开工任务，涉及 API、Web。` |
+| 合入前检查 | `$yunxiao:gitlab 只读检查 <仓库目录> 中的 <功能分支> 合入 <迭代链接> 登记的 API 测试分支，列出落后 main 的提交、额外变更和冲突。` |
 | 收尾并录入工时 | `$yunxiao:sprint-closeout 在 <迭代链接> 中将 <任务编号> 设为已完成，实际工时填写 5.5 小时。` |
 | 查评论或发布进展 | `$yunxiao:task-comments 给 <工作项链接> 发布评论「联调已通过，待测试环境回归」。` |
 | 查 GitLab 合并请求 | `$yunxiao:gitlab 核对 <GitLab MR 链接> 的状态、源分支和目标分支。` |
@@ -48,6 +49,8 @@ $yunxiao:sprint-setup 在 <研发项目> 创建 <迭代名>，起止日期为 <�
 用工作项编号或分享链接生成参考说明。子任务正文为空时，插件会列出直接父项及能提取到的验收依据。父项说明只供核对本次范围。
 
 需要派工时，明确说明允许开发、自测、合入中的哪些操作，并给出迭代中登记的应用名。已完成或归档的工作项和已归档迭代仅生成参考说明。 [开工任务技能](skills/agent-start/SKILL.md)
+
+授权合入时，`agent-start` 自动对照迭代分支表执行[合入前置检查](#合入前置检查)。工作刚开始、功能分支尚未就绪时，可以先派发开发和自测。每次实际合入前应按最新分支头重查。
 
 ### 查进行中的迭代与提测证据
 
@@ -193,6 +196,38 @@ python3 yunxiao_cli.py release --checkout "$checkout" --fix "$fix_sha" --evidenc
 ```
 
 `--project-id` 指迭代归属的项目。跨项目汇总时给 `sprint-items` 传多个来源 `--project`，也可以传 `--program` 按项目集汇总。查询提测证据时，`sprint-query detail` 支持 `--source-project`、`--program` 和指向本地仓库的 `--checkout`。查看新建迭代的参数可运行 `python3 yunxiao_cli.py sprint-setup create --help`。
+
+### 合入前置检查
+
+只读检查一个仓库时使用 `merge-check`。用迭代分支表中的 GitLab 路径和测试分支名。默认使用当前目录、当前分支及远端 `main`。
+
+```bash
+python3 yunxiao_cli.py merge-check --checkout "$checkout" --project group/api \
+  --feature "$feature" --test "$test_branch"
+```
+
+已授权合入的派工可用下列命令。目标分支直接取自工作项所属迭代。省略 `--merge-check` 时自动匹配当前仓库和当前分支。多应用可重复指定 `--app` 和 `--merge-check`。
+
+```bash
+python3 yunxiao_cli.py agent-start "$workitem_number" --allow merge --app API \
+  --merge-check API "$checkout" "$feature"
+```
+
+预检需要 Git 2.38+ 和读取 `origin` 的权限。它在临时仓库中使用 [git merge-tree](https://git-scm.com/docs/git-merge-tree/2.38.0) 模拟合并，保留工作区、索引和分支。仅检查已提交且推到远端的版本。本地同名功能分支与远端不同、远端缺分支、查询失败或预检期间分支变化时均暂停。该检查在插件内执行，不会安装 GitLab 服务端规则、推送分支或执行项目测试。
+
+| 远端状态 | 预检结果与下一步 |
+| --- | --- |
+| 测试分支包含基线 | 无冲突且证据完整时为 `ready`。功能分支可以落后，需核对合并结果与测试证据。 |
+| 只有测试分支落后 | `review`，核对将额外带入的主干提交，再按授权同步和复查。 |
+| 两边均落后或出现冲突 | `blocked`，先核对基线同步或解决冲突，重新检查。 |
+| 功能提交已在测试分支 | `already_merged`，避免重复合入。 |
+| 无匹配仓库或无法核实 | 派工显示 `pending` 或 `unknown`，补齐条件后重查。 |
+
+独立预检仅 `ready` 返回 0。派工请求合入时，任一应用未通过，命令仍输出任务说明，返回非零并暂停合入。其他已授权的开发、自测可以继续。检查通过不会增加授权。合入前对照三条分支 SHA，分支发生变化时重新预检。合入后回读目标提交并核对结果树。
+
+- `heads` 记录三个远端 SHA，`behindMain`、`missingMain` 分别给出相对最新主干的落后数、缺少的提交与涉及文件。`incoming` 列出目标尚未包含的功能分支提交，`extraMain` 是其中来自主干的部分。`merge` 给出模拟结果树和变更文件，或冲突文件。两边都落后时，`baselineMerge` 另列同步基线到测试分支的模拟结果。
+- 计数基于 Git 提交祖先关系。默认每组至多列出 50 条提交和 200 个文件，超出会标记截断。待合入变更或模拟结果的文件清单未列全时，用 `merge-check --full` 查看完整差异。派工也支持 `--full`，仍以摘要展示。完整模式保留基线和冲突检查。
+- 其他主干用 `--main 分支名`。仅在迭代有明确基线约定时，才给 `merge-check` 传 `--baseline 完整SHA`，或给 `agent-start` 传 `--baseline API 完整SHA`。该提交须在远端主干历史上。`behindBaseline` 以约定提交为准，分支已包含超出约定范围的主干提交时，`beyondBaseline` 提示复核。
 
 ### 收尾和发布核对
 

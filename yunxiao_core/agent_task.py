@@ -5,12 +5,16 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
+from pathlib import Path
+import subprocess
 import sys
 
 from .assignment import ALLOWED_PERMISSIONS, reference_only, render_task
 from .cli_io import record_list, redact
 from .gitlab_context import verify_branch
+from .gitlab_evidence import checkout_project
 from .identifiers import RESOURCE_ID
+from .merge_check import check_merge
 from .projex_cli import PAGE_SIZE, SEARCH_LIMIT, get_sprint, projex_json, resolve_reference
 from .settings import settings
 from .sprint_branches import select_branches
@@ -89,6 +93,48 @@ def resolve_sprint(item, linked_project, organization_id):
     raise RuntimeError(f"无法读取该工作项所属的迭代 {sprint_id}。请核对迭代归属和云效权限。{detail}")
 
 
+def _per_app(rows, targets, option):
+    names = {target.application.casefold() for target in targets}
+    result = {}
+    for app, *values in rows:
+        key = app.strip().casefold()
+        if key not in names or key in result or not all(value.strip() for value in values):
+            raise ValueError(f"{option} 需对应已选应用，每个应用只能指定一次，参数不能为空。")
+        result[key] = values
+    return result
+
+
+def _preflight(targets, args):
+    locations = _per_app(args.merge_check, targets, "--merge-check")
+    baselines = _per_app(args.baseline, targets, "--baseline")
+    reports = {}
+    for target in targets:
+        key = target.application.casefold()
+        if key in locations:
+            checkout, feature = locations[key]
+        else:
+            checkout, feature = Path.cwd(), None
+            try:
+                project = checkout_project(checkout)
+            except (OSError, ValueError, subprocess.TimeoutExpired):
+                project = None
+            if project != target.project:
+                try:
+                    verify_branch(target.project, target.branch)
+                    reports[target.application] = {
+                        "ok": False, "status": "pending",
+                        "message": "已核对目标分支，待指定本应用的 checkout 和功能分支后再预检。",
+                    }
+                except RuntimeError as error:
+                    reports[target.application] = {"ok": False, "status": "unknown", "message": str(error)}
+                continue
+        reports[target.application] = check_merge(
+            checkout, target.branch, feature, project=target.project, main=args.main or "main",
+            baseline=baselines[key][0] if key in baselines else None, full=args.full,
+        )
+    return reports
+
+
 def main(argv=None, *, prog=None):
     parser = argparse.ArgumentParser(prog=prog, description=__doc__, allow_abbrev=False)
     parser.add_argument("workitem", help="云效工作项编号、ID 或分享链接")
@@ -97,6 +143,12 @@ def main(argv=None, *, prog=None):
     parser.add_argument("--organization-id")
     parser.add_argument("--allow", action="append", choices=ALLOWED_PERMISSIONS, default=[],
                         help="允许的操作，可重复。省略时只生成参考上下文")
+    parser.add_argument("--merge-check", action="append", nargs=3, default=[], metavar=("APP", "CHECKOUT", "FEATURE"),
+                        help="合入预检使用的应用、仓库路径、功能分支。默认按当前仓库和分支匹配，可重复")
+    parser.add_argument("--baseline", action="append", nargs=2, default=[], metavar=("APP", "SHA"),
+                        help="该应用明确约定的迭代基线完整 SHA，可重复")
+    parser.add_argument("--main", help="合入预检的主干分支名，默认 main")
+    parser.add_argument("--full", action="store_true", help="按完整提交和文件列表预检，任务说明仍展示摘要")
     args = parser.parse_args(argv)
 
     try:
@@ -131,14 +183,21 @@ def main(argv=None, *, prog=None):
                 if not reference_mode:
                     raise
                 graph.warnings.append(str(error))
-        if not reference_mode:
+        checks = {}
+        if not reference_mode and "merge" in args.allow:
+            checks = _preflight(targets, args)
+        elif not reference_mode:
+            if args.merge_check or args.baseline or args.main or args.full:
+                raise ValueError("只读预检请使用 merge-check，派工预检仅适用于已授权合入的任务。")
             for project, branch in dict.fromkeys((target.project, target.branch) for target in targets):
                 verify_branch(project, branch)
         print(redact(render_task(
             item, input_url or workitem_record(item)["url"], sprint, targets, parent=parent,
             parent_url=workitem_record(parent)["url"] if parent else None,
-            permissions=args.allow, warnings=graph.warnings,
+            permissions=args.allow, warnings=graph.warnings, merge_checks=checks,
         )))
+        if any(not report["ok"] for report in checks.values()):
+            return 1
     except (RuntimeError, ValueError) as error:
         print(redact(str(error)), file=sys.stderr)
         return 1
