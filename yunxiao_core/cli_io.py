@@ -1,8 +1,10 @@
 """Read JSON from local CLI tools and protect credentials in output."""
 
+from collections.abc import Callable
 import json
 import os
 import subprocess
+from typing import Any
 
 
 CREDENTIAL_VARIABLES = (
@@ -17,6 +19,22 @@ def redact(text):
         if token:
             text = text.replace(token, "[redacted]")
     return text
+
+
+def _walk(value: Any, redact: Callable[[str], str]) -> Any:
+    if isinstance(value, str):
+        return redact(value)
+    if isinstance(value, dict):
+        return {k: _walk(v, redact) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_walk(item, redact) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_walk(item, redact) for item in value)
+    return value
+
+
+def safe_json(payload: Any, redact: Callable[[str], str]) -> str:
+    return json.dumps(_walk(payload, redact), ensure_ascii=False, indent=2)
 
 
 def cli_json(command, context, timeout=45, *, allow_empty=False):

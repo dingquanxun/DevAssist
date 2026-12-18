@@ -5,7 +5,8 @@ import argparse
 import sys
 
 from yunxiao_core import (
-    agent_task, jenkins_build, list_sprint_items, settings, sprint_query, sprint_setup, workitem_context,
+    agent_task, commands, doctor, jenkins_build, list_sprint_items, release, settings,
+    sprint_query, sprint_setup, workitem_context,
 )
 
 
@@ -16,6 +17,10 @@ COMMANDS = {
     "sprint-setup": (sprint_setup.main, "创建迭代或补登记应用分支"),
     "agent-start": (agent_task.main, "生成 Coding Agent 开工任务"),
     "jenkins-build": (jenkins_build.main, "读取 Jenkins Job 的最新或指定构建"),
+    "closeout": (commands.closeout_main, "跨迭代父项预检及收尾"),
+    "effort": (commands.effort_main, "工时对账及本人补登"),
+    "release": (release.main, "核实指定修复与部署验收证据"),
+    "doctor": (doctor.main, "核对当前构建、依赖、配置和安装目录"),
     "config": (settings.main, "查看当前团队配置"),
 }
 
@@ -30,7 +35,8 @@ def main(argv=None):
     if argv and argv[0] in COMMANDS:
         command, *arguments = argv
         run, _ = COMMANDS[command]
-        return run(arguments, prog=f"{parser.prog} {command}")
+        options = {"commands": COMMANDS} if command == "doctor" else {}
+        return run(arguments, prog=f"{parser.prog} {command}", **options)
     parser.parse_args(argv or ["--help"])
     return 0
 

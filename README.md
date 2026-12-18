@@ -45,9 +45,9 @@ $yunxiao:sprint-setup 在 <研发项目> 创建 <迭代名>，起止日期为 <�
 
 ### 把开工任务交给 Coding Agent
 
-先把工作项排入迭代，并登记本次涉及的应用。运行 `$yunxiao:agent-start` 时给出工作项**分享链接**和登记时使用的应用名。插件按工作项实际所属的迭代读取分支表，逐个核对 GitLab 远端分支。
+用工作项编号或分享链接生成参考说明。子任务正文为空时，插件会列出直接父项及能提取到的验收依据。父项说明只供核对本次范围。
 
-结果包含工作项说明、应用仓库、目标 test 分支和合入要求。复制整段给执行任务的 Coding Agent。应用缺少登记或远端分支无法核实时，结果会指出具体的应用或分支。 [开工任务技能](skills/agent-start/SKILL.md)
+需要派工时，明确说明允许开发、自测、合入中的哪些操作，并给出迭代中登记的应用名。已完成或归档的工作项和已归档迭代仅生成参考说明。 [开工任务技能](skills/agent-start/SKILL.md)
 
 ### 查进行中的迭代与提测证据
 
@@ -61,13 +61,13 @@ $yunxiao:yunxiao-workflow 查 <研发项目> 进行中的迭代。
 $yunxiao:yunxiao-workflow 核对 <迭代链接> 里 API 的 test 分支，给出 <工作项编号> 的合入提交。
 ```
 
-报告附工作项链接、远端分支和匹配到的合入提交。测试环境的实际构建号单独展示。要登记已确认的构建号，可用 `$yunxiao:task-comments` 把下面的记录发布到对应工作项，后续查询会按应用和分支关联。
+报告附工作项链接、远端分支和匹配到的合入提交。查询会逐项读取指定范围内的评论，Git 未命中或暂不可用时也会读取。评论读取失败的工作项需单独核对。要登记已确认的构建号，可用 `$yunxiao:task-comments` 把下面的记录发布到对应工作项，后续查询会按应用和分支关联。
 
 ```text
 测试环境构建 | API | <test 分支名> | <环境名> | <实际构建号>
 ```
 
-配置 Jenkins Job 后，迭代查询会读取该 Job 最近 50 次构建，按迭代登记的应用仓库和 test 分支匹配 Git checkout。`jenkinsBuilds` 返回最新匹配的构建号、结果、链接及可确定的提交。`testEnvironmentBuilds` 来自工作项里的实际测试环境记录。
+配置 Jenkins Job 后，迭代查询会读取该 Job 最近 50 次构建，按迭代登记的应用仓库和 test 分支匹配 Git checkout。`jenkinsBuilds` 返回最新匹配的构建号、结果、链接及可确定的提交。`testEnvironmentBuilds` 来自工作项评论。判断环境是否已上线时还要核实部署和验收记录。
 
 ## 安装与连接
 
@@ -77,12 +77,15 @@ $yunxiao:yunxiao-workflow 核对 <迭代链接> 里 API 的 test 分支，给出
 
 ```bash
 python3 adapters/codex/build.py
+python3 yunxiao_cli.py doctor --compare plugins/yunxiao
 codex plugin marketplace add .
 codex plugin add yunxiao@yunxiao-local
 codex plugin list --marketplace yunxiao-local
 ```
 
 更新时重新构建，再运行 `codex plugin add yunxiao@yunxiao-local`。桌面端也可以在构建和注册源后，从插件目录的「云效插件」源安装「云效 DevOps」。 [Codex 本地插件安装](https://developers.openai.com/plugins/build/plugins#how-local-marketplaces-work)
+
+用 `python3 plugins/yunxiao/yunxiao_cli.py doctor --compare "$installed_plugin_dir"` 核对实际安装目录与本次构建。即使版本号相同，也要检查内容摘要和可用命令。诊断在本地完成，凭据已配置仍需通过实际的只读请求验证权限。
 
 ### 配置团队默认值
 
@@ -178,10 +181,40 @@ python3 yunxiao_cli.py sprint-items --sprint-id "$sprint_id" \
 python3 yunxiao_cli.py sprint-setup register --project-id "$project_id" \
   --sprint-id "$sprint_id" --branch 'API' "$api_branch_url"
 
-python3 yunxiao_cli.py agent-start "$workitem_url" --app 'API' --app 'Web'
+python3 yunxiao_cli.py agent-start "$workitem_number"
+python3 yunxiao_cli.py agent-start "$workitem_url" --app 'Web' --allow develop --allow test
+
+python3 yunxiao_cli.py closeout "$workitem_number"
+python3 yunxiao_cli.py sprint-items --sprint-id "$sprint_id" --project "$source_project_id" --effort
+python3 yunxiao_cli.py effort "$workitem_number" --task-target 10 --personal-target 6 --date "$work_date" --description "$description"
+
+python3 yunxiao_cli.py release --checkout "$checkout" --fix "$fix_sha" --build UAT "$uat_sha" --build production "$prod_sha"
+python3 yunxiao_cli.py release --checkout "$checkout" --fix "$fix_sha" --evidence "$evidence_json"
 ```
 
 `--project-id` 指迭代归属的项目。跨项目汇总时给 `sprint-items` 传多个来源 `--project`，也可以传 `--program` 按项目集汇总。查询提测证据时，`sprint-query detail` 支持 `--source-project`、`--program` 和指向本地仓库的 `--checkout`。查看新建迭代的参数可运行 `python3 yunxiao_cli.py sprint-setup create --help`。
+
+### 收尾和发布核对
+
+- `workitem` 展示首个需求、路径上的直接关联和子树。即使返回 `relationshipsComplete=true`，判断能否关闭父项仍要用 `closeout`。默认只预检。仅在明确授权后使用 `--apply <候选内部ID> --summary <总结>`。操作前重新检查全部候选，写后核对评论和状态。
+- `effort` 默认对账或预览。任务目标和个人目标均为该项全周期累计小时数，个人只补差额。`--plan-hours` 单独设置预计工时，`--estimate-actual` 仅记录本次估算口径。授权后才加 `--apply`。详见[收尾与工时](skills/sprint-closeout/SKILL.md)。
+- `sprint-query detail --merges all` 列出每个仓库最近 300 条提交内的全部匹配，`first` 和 `latest` 分别取首次和最近变更。只匹配合并说明时 `matchedChange` 为假。
+- `release --build` 只查修复提交能否从构建提交回溯到。要核对环境，用 `--evidence` 提供同一仓库、各环境内构建号可比较的 JSON 数组。下面的合成示例中，第一次部署失败，第二次重试成功且已验收。缺少验收证据时为 `unknown`。
+
+```json
+[
+  {"environment":"production","number":1,"commit":"abc12345","result":"FAILURE","deployment":"failed","verified":false,"url":"https://ci.example.org/job/web/1/"},
+  {"environment":"production","number":2,"commit":"abc12345","result":"SUCCESS","deployment":"success","verified":true,"url":"https://ci.example.org/job/web/2/","verificationUrl":"https://example.org/checks/2"}
+]
+```
+
+### 离线回归测试
+
+```bash
+python3 -B -m unittest discover -v
+```
+
+测试使用合成数据、模拟的 CLI 响应与临时 Git 仓库，无需云效凭据。
 
 ## 项目结构
 

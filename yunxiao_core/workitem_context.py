@@ -2,17 +2,16 @@
 """Read the Projex requirements, subtasks, effort, comments, and GitLab MRs for one work item."""
 
 import argparse
-from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal, InvalidOperation
 import html
-import json
 import os
 import re
 import sys
 
-from .cli_io import redact
+from .cli_io import redact, safe_json
 from .gitlab_context import collect_merge_requests, links_in_text
+from .graph import Graph
 from .identifiers import SERIAL_NUMBER
 from .projex_cli import get_workitem, related_records, resolve_reference, summarize_item, workitem_pages
 from .settings import settings
@@ -25,14 +24,7 @@ EFFORT = (
 )
 
 
-class WorkitemGraph:
-    def __init__(self, organization_id):
-        self.organization_id = organization_id
-        self.cache = {}
-        self.unavailable = set()
-        self.edges = {}
-        self.warnings = []
-
+class WorkitemGraph(Graph):
     def get_item(self, reference):
         if reference not in self.cache:
             value = get_workitem(reference, self.organization_id)
@@ -51,67 +43,13 @@ class WorkitemGraph:
                         return self.get_item(str(item["id"]))
             raise error
 
-    def get_related_item(self, item_id):
-        if item_id in self.unavailable:
-            return None
-        try:
-            return self.get_item(item_id)
-        except RuntimeError as error:
-            self.unavailable.add(item_id)
-            self.warnings.append(str(error))
-            return None
-
-    def relation_ids(self, item_id, relation_type):
-        records = related_records(self.organization_id, "list-workitem-relation-records", item_id, self.warnings,
-                                  "--relation-type", relation_type)
-        return dict.fromkeys(
-            str(row["resourceId"]) for row in records
-            if row.get("resourceId") and row.get("resourceType", "WORKITEM") == "WORKITEM"
-        )
-
-    def connect(self, left, right, relation_type):
-        self.edges[left, right, relation_type] = {"from": left, "to": right, "type": relation_type}
-
-    def read(self, selected):
-        ancestors = {str(selected["id"]): selected}
-        anchor = selected
-        while anchor.get("categoryId") != "Req" and anchor.get("parentId"):
-            parent_id = str(anchor["parentId"])
-            if parent_id in ancestors:
-                self.warnings.append(f"parent cycle at work item {parent_id}")
-                break
-            parent = self.get_related_item(parent_id)
-            if parent is None:
-                break
-            self.connect(str(parent["id"]), str(anchor["id"]), "SUB")
-            anchor = parent
-            ancestors[str(anchor["id"])] = anchor
-
-        anchor_id = str(anchor["id"])
-        roots = {anchor_id: anchor}
-        for peer_id in self.relation_ids(anchor_id, "ASSOCIATED"):
-            if peer_id in ancestors:
-                continue
-            peer = self.get_related_item(peer_id)
-            if peer and peer.get("categoryId") == "Req":
-                roots[peer_id] = peer
-                self.connect(anchor_id, str(peer["id"]), "ASSOCIATED")
-
-        pending = deque(roots.values())
-        pending.extend(reversed(list(ancestors.values())[:-1]))
-        items = {}
-        while pending:
-            item = pending.popleft()
-            item_id = str(item["id"])
-            if item_id in items:
-                continue
-            items[item_id] = item
-            for child_id in self.relation_ids(item_id, "SUB"):
-                child = self.get_related_item(child_id)
-                if child is not None:
-                    self.connect(item_id, str(child["id"]), "SUB")
-                    pending.append(child)
-        return anchor_id, list(items.values())
+    def records(self, owner_id, relation_type):
+        warnings = []
+        rows = related_records(self.organization_id, "list-workitem-relation-records", owner_id,
+                               warnings, "--relation-type", relation_type)
+        if warnings:
+            raise RuntimeError(" / ".join(warnings))
+        return rows
 
 
 def display_field(item, name):
@@ -221,13 +159,15 @@ def main(argv=None, *, prog=None):
         report = {
             "input_url": input_url, "selected_workitem_id": str(selected["id"]), "anchor_workitem_id": anchor_id,
             "workitems": rows, "relationships": list(graph.edges.values()),
+            "relationshipsComplete": graph.complete, "ignoredRelations": graph.ignored,
+            "relationshipScope": "到首个需求路径上的直接关联及各节点子树，跨迭代收尾需另用 closeout",
             "gitlab": collect_merge_requests(rows, links_by_id, enabled=not args.no_gitlab),
             "warnings": list(dict.fromkeys(warnings)),
         }
     except (RuntimeError, ValueError) as error:
         print(redact(str(error)), file=sys.stderr)
         return 1
-    print(redact(json.dumps(report, ensure_ascii=False, indent=2)))
+    print(safe_json(report, redact))
     return 0
 
 

@@ -2,9 +2,9 @@
 """List Projex work items assigned to a sprint across selected source spaces."""
 
 import argparse
-import json
 import sys
 
+from .cli_io import redact, safe_json
 from .projex_cli import summarize_item, workitem_pages
 
 
@@ -25,6 +25,7 @@ def main(argv=None, *, prog=None):
     parser.add_argument("--project", action="append", default=[], help="Source project ID, repeatable")
     parser.add_argument("--program", action="append", default=[], help="Source program ID, repeatable")
     parser.add_argument("--category", default="Req,Task,Bug", help="Comma-separated work item categories")
+    parser.add_argument("--effort", action="store_true", help="按唯一 ID 对账自身工时与登记人明细")
     parser.add_argument("--organization-id", help="Per-call central edition organization ID")
     args = parser.parse_args(argv)
     sources = list(dict.fromkeys(
@@ -43,7 +44,16 @@ def main(argv=None, *, prog=None):
         "sources": [{"spaceType": space_type, "id": space_id} for space_type, space_id in sources],
         "items": items,
     }
-    print(json.dumps(report, ensure_ascii=False, indent=2))
+    if args.effort:
+        from .connection import client
+        from .effort import audit
+        try:
+            api = client(args.organization_id)
+            report["effort"] = audit(api, [str(row["id"]) for row in items])
+        except (ValueError, RuntimeError) as error:
+            print(redact(str(error)), file=sys.stderr)
+            return 1
+    print(safe_json(report, redact))
     return 0
 
 

@@ -3,19 +3,19 @@
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
-import html
 import json
 import os
-import re
 import sys
 
+from .assignment import ALLOWED_PERMISSIONS, reference_only, render_task
 from .cli_io import record_list, redact
 from .gitlab_context import verify_branch
 from .identifiers import RESOURCE_ID
 from .projex_cli import PAGE_SIZE, SEARCH_LIMIT, get_sprint, projex_json, resolve_reference
 from .settings import settings
 from .sprint_branches import select_branches
-from .workitem_context import WorkitemGraph, excerpt
+from .sprint_query import workitem_record
+from .workitem_context import WorkitemGraph
 
 
 def project_groups(organization_id):
@@ -89,64 +89,56 @@ def resolve_sprint(item, linked_project, organization_id):
     raise RuntimeError(f"无法读取该工作项所属的迭代 {sprint_id}。请核对迭代归属和云效权限。{detail}")
 
 
-def render_task(item, workitem_url, sprint, targets):
-    subject = excerpt(item.get("subject"), 240)
-    label = excerpt(item.get("serialNumber") or str(item["id"]), 100)
-    sprint_name = excerpt(sprint.get("name"), 100)
-    lines = [
-        "# Coding Agent 开工任务", "",
-        f"- 工作项 {label} {subject}".rstrip(),
-        f"- 云效工作项链接 {workitem_url}",
-        f"- 迭代 {sprint_name}（ID `{sprint['id']}`）", "",
-        "## 应用与目标 test 分支", "",
-    ]
-    for target in targets:
-        lines.extend([
-            f"- {target.application}",
-            f"  - GitLab 仓库 {target.repository_url}",
-            f"  - 目标 test 分支 [`{target.branch}`]({target.branch_url})",
-        ])
-
-    description = str(item.get("description") or "").strip()
-    if description and item.get("formatType") == "RICHTEXT":
-        description = re.sub(r"(?i)<br\b[^>]*>|</(?:p|div|li|tr|h[1-6])>", "\n", description)
-        description = html.unescape(re.sub(r"<[^>]*>", "", description)).strip()
-    if description:
-        lines.extend(["", "## 云效工作项说明", ""])
-        lines.extend(f"> {line}" if line else ">" for line in description.splitlines())
-
-    lines.extend([
-        "", "## 交付要求", "",
-        "根据云效工作项的范围和验收条件完成改动，并按仓库现有流程验证。",
-        "把本次改动合入各应用指定的 test 分支，确认远端已包含改动后附上各仓库的合入提交链接。",
-        "合入受阻时，标明待合入的仓库、目标分支及原因。",
-    ])
-    return "\n".join(lines)
-
-
 def main(argv=None, *, prog=None):
-    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
-    parser.add_argument("workitem", help="云效工作项分享链接")
-    parser.add_argument("--app", action="append", required=True, help="迭代中登记的应用名，每个应用传一次")
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__, allow_abbrev=False)
+    parser.add_argument("workitem", help="云效工作项编号、ID 或分享链接")
+    parser.add_argument("--app", action="append", default=[], help="迭代登记的应用名，可重复")
+    parser.add_argument("--project", help="按编号查找时的来源项目 ID")
+    parser.add_argument("--organization-id")
+    parser.add_argument("--allow", action="append", choices=ALLOWED_PERMISSIONS, default=[],
+                        help="允许的操作，可重复。省略时只生成参考上下文")
     args = parser.parse_args(argv)
 
     try:
         reference, org_id, project_id, input_url = resolve_reference(
-            args.workitem, None, None, os.environ.get("ALIBABA_CLOUD_YUNXIAO_API_BASE_URL"),
+            args.workitem, args.organization_id, args.project, os.environ.get("ALIBABA_CLOUD_YUNXIAO_API_BASE_URL"),
         )
-        if not input_url or any(character.isspace() for character in input_url):
-            raise ValueError("请提供完整的云效工作项分享链接。")
         if any(not name.strip() for name in args.app):
             raise ValueError("请提供迭代中登记的应用名。")
-        item = WorkitemGraph(org_id).resolve_item(reference, project_id)
-        sprint = resolve_sprint(item, project_id, org_id)
-        try:
-            targets = select_branches(sprint.get("description") or "", args.app)
-        except ValueError as error:
-            raise ValueError(f"迭代 {sprint.get('name') or sprint['id']}（{sprint['id']}）。{error}") from error
-        for project, branch in dict.fromkeys((target.project, target.branch) for target in targets):
-            verify_branch(project, branch)
-        print(redact(render_task(item, input_url, sprint, targets)))
+        graph = WorkitemGraph(org_id)
+        item = graph.resolve_item(reference, project_id)
+        parent_id = item.get("parentId")
+        if not parent_id:
+            parents = graph.relation_ids(str(item["id"]), "PARENT")
+            if len(parents) == 1:
+                parent_id = parents[0]
+            elif parents:
+                graph.warnings.append("无法确定唯一直接父项。")
+        parent = graph.get_related_item(str(parent_id)) if parent_id else None
+        sprint, targets = None, []
+        if (item.get("sprint") or {}).get("id"):
+            try:
+                sprint = resolve_sprint(item, project_id, org_id)
+            except (RuntimeError, ValueError) as error:
+                graph.warnings.append(str(error))
+        reference_mode = reference_only(item, sprint, args.allow)
+        if not reference_mode and not args.app:
+            raise ValueError("生成交付要求时需用 --app 指定本次应用。")
+        if args.app and sprint:
+            try:
+                targets = select_branches(sprint.get("description") or "", args.app)
+            except ValueError as error:
+                if not reference_mode:
+                    raise
+                graph.warnings.append(str(error))
+        if not reference_mode:
+            for project, branch in dict.fromkeys((target.project, target.branch) for target in targets):
+                verify_branch(project, branch)
+        print(redact(render_task(
+            item, input_url or workitem_record(item)["url"], sprint, targets, parent=parent,
+            parent_url=workitem_record(parent)["url"] if parent else None,
+            permissions=args.allow, warnings=graph.warnings,
+        )))
     except (RuntimeError, ValueError) as error:
         print(redact(str(error)), file=sys.stderr)
         return 1

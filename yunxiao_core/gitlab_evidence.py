@@ -97,34 +97,74 @@ def branch_history(project, branch, head, checkouts):
     raise RuntimeError(f"已核对 {project}@{branch} 的分支头，当前 Git 凭据未能读取其提交历史。")
 
 
-def workitem_merges(tip, commits, numbers):
-    """Associate a matching change with the first-parent commit that introduced it."""
-    records = {commit.id: commit for commit in commits}
-    mainline = []
-    cursor = records.get(tip)
-    while cursor:
-        mainline.append(cursor)
-        cursor = records.get(cursor.parents[0]) if cursor.parents else None
+def collect_history(tip, commits, numbers):
+    """Group matches by first-parent introduction, oldest to newest in the scan window."""
+    targets = {n.strip().lower() for n in numbers if isinstance(n, str) and n.strip()}
+    if not targets or not commits:
+        return {}
+
+    commit_map = {c.id: c for c in commits}
+    order_index = {c.id: idx for idx, c in enumerate(commits)}
+    if tip not in commit_map:
+        return {}
+
+    first_parent_chain = []
+    seen_chain = set()
+    curr = tip
+    while curr is not None and curr in commit_map and curr not in seen_chain:
+        first_parent_chain.append(curr)
+        seen_chain.add(curr)
+        parents = commit_map[curr].parents
+        curr = parents[0] if parents else None
 
     visited = set()
-    evidence = {}
-    for integration in reversed(mainline):
-        pending = [integration.id]
-        while pending:
-            sha = pending.pop()
-            if sha in visited or sha not in records:
+    results = {}
+
+    for integration_id in reversed(first_parent_chain):
+        reachable = []
+        stack = [integration_id]
+        while stack:
+            cid = stack.pop()
+            if cid in visited or cid not in commit_map:
                 continue
-            visited.add(sha)
-            commit = records[sha]
-            pending.extend(commit.parents)
-            for match in WORK_ITEM_TOKEN.findall(commit.message):
-                number = match.casefold()
-                if number not in numbers:
-                    continue
-                is_change = len(commit.parents) < 2
-                previous = evidence.get(number)
-                if previous is None or (is_change and not previous["matchedChange"]):
-                    evidence[number] = {
-                        "integrationCommit": integration.id, "matchedCommit": sha, "matchedChange": is_change,
+            visited.add(cid)
+            reachable.append(cid)
+            for parent_id in commit_map[cid].parents:
+                if parent_id in commit_map and parent_id not in visited:
+                    stack.append(parent_id)
+
+        reachable.sort(key=lambda cid: order_index[cid], reverse=True)
+        for cid in reachable:
+            commit = commit_map[cid]
+            matched_nums = {
+                m.group(0).lower()
+                for m in WORK_ITEM_TOKEN.finditer(commit.message or "")
+                if m.group(0).lower() in targets
+            }
+            if not matched_nums:
+                continue
+            is_change = len(commit.parents) <= 1
+            for num in sorted(matched_nums):
+                results.setdefault(num, []).append(
+                    {
+                        "integrationCommit": integration_id,
+                        "matchedCommit": cid,
+                        "matchedChange": is_change,
                     }
-    return evidence
+                )
+
+    return results
+
+
+def workitem_merges(tip, commits, numbers, mode="first"):
+    """Prefer a change over a merge message for the legacy single-hit result."""
+    history = collect_history(tip, commits, numbers)
+    if mode == "all":
+        return history
+    if mode not in ("first", "latest"):
+        raise ValueError("未知合入范围")
+    selected = {}
+    for number, matches in history.items():
+        changes = [match for match in matches if match["matchedChange"]]
+        selected[number] = (changes or matches)[0 if mode == "first" else -1]
+    return selected

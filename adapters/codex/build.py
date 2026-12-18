@@ -8,6 +8,9 @@ from tempfile import TemporaryDirectory
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from yunxiao_core.integrity import write_build_info
+
 OUTPUT = ROOT / "plugins" / "yunxiao"
 GENERATED_MARKER = ".generated-by-codex-build"
 LEGACY_MODULES = ("workitem_context", "sprint_query", "list_sprint_items", "sprint_setup", "agent_task")
@@ -45,6 +48,7 @@ def build():
         bundle = staging / "yunxiao"
         bundle.mkdir()
         assemble(bundle)
+        write_build_info(ROOT, bundle)
 
         if OUTPUT.is_symlink() or (OUTPUT.exists() and not (OUTPUT / GENERATED_MARKER).is_file()):
             raise RuntimeError(f"构建输出位置已有其他内容，请先确认目录 {OUTPUT}")
@@ -64,6 +68,6 @@ def build():
 if __name__ == "__main__":
     try:
         print(build())
-    except (OSError, RuntimeError) as error:
+    except (OSError, RuntimeError, ValueError) as error:
         print(error, file=sys.stderr)
         sys.exit(1)
