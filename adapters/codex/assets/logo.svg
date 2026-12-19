@@ -1,14 +1,41 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="1024" height="1024" role="img" aria-label="DevAssist">
-  <title>DevAssist</title>
-  <desc>Three connected nodes and a clockwise iteration arrow.</desc>
-  <g transform="translate(2 3)" fill="#247AF4">
-    <g fill="none" stroke="#247AF4" stroke-width="10.5" stroke-linecap="round">
-      <path d="M72 18.7A46 46 0 1 1 33.4 29.6"/>
-      <path d="M20.5 79H36C57 79 49 58 69 58"/>
-    </g>
-    <path d="M16.5 26L42 20L36 45.5Z" stroke="#247AF4" stroke-width="5" stroke-linejoin="round"/>
-    <circle cx="72" cy="18.7" r="12"/>
-    <circle cx="20.5" cy="79" r="12"/>
-    <circle cx="70" cy="58" r="12"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="v3_3a_outer" x1="70" y1="430" x2="430" y2="85" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B404C"/>
+      <stop offset="48%" stop-color="#6E7687"/>
+      <stop offset="85%" stop-color="#A8B1C2"/>
+      <stop offset="100%" stop-color="#D5DCE8"/>
+    </linearGradient>
+    <linearGradient id="v3_3a_outer_step" x1="300" y1="75" x2="445" y2="195" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9CA6B8"/>
+      <stop offset="100%" stop-color="#E2E7F0"/>
+    </linearGradient>
+    <linearGradient id="v3_3a_inner" x1="145" y1="350" x2="365" y2="155" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A3632C"/>
+      <stop offset="52%" stop-color="#D4914A"/>
+      <stop offset="100%" stop-color="#F2C88D"/>
+    </linearGradient>
+    <linearGradient id="v3_3a_inner_step" x1="330" y1="320" x2="230" y2="380" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#DF9E58"/>
+      <stop offset="100%" stop-color="#B06D32"/>
+    </linearGradient>
+    <linearGradient id="v3_3a_star1" x1="210" y1="304" x2="294" y2="218" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B06C30"/>
+      <stop offset="55%" stop-color="#DFA059"/>
+      <stop offset="100%" stop-color="#FAE0B8"/>
+    </linearGradient>
+    <linearGradient id="v3_3a_star2" x1="274" y1="238" x2="310" y2="202" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C88642"/>
+      <stop offset="100%" stop-color="#FBE6C4"/>
+    </linearGradient>
+  </defs>
+
+  <path d="M 414.44,278.27 A 23.00,23.00 0 0,1 460.00,284.67 A 206.00,206.00 0 1,1 220.23,53.13 A 23.00,23.00 0 0,1 228.22,98.43 A 160.00,160.00 0 1,0 414.44,278.27 Z" fill="url(#v3_3a_outer)"/>
+  <path d="M 331.12,114.73 A 23.00,23.00 0 0,1 352.71,74.11 A 206.00,206.00 0 0,1 434.40,153.00 A 23.00,23.00 0 0,1 394.56,176.00 A 160.00,160.00 0 0,0 331.12,114.73 Z" fill="url(#v3_3a_outer_step)"/>
+  <path d="M 178.77,316.33 A 19.00,19.00 0 0,1 148.83,339.73 A 136.00,136.00 0 1,1 378.24,196.38 A 19.00,19.00 0 0,1 344.08,213.04 A 98.00,98.00 0 1,0 178.77,316.33 Z" fill="url(#v3_3a_inner)"/>
+  <path d="M 321.57,328.83 A 19.00,19.00 0 0,1 347.00,357.07 A 136.00,136.00 0 0,1 246.51,391.67 A 19.00,19.00 0 0,1 249.16,353.76 A 98.00,98.00 0 0,0 321.57,328.83 Z" fill="url(#v3_3a_inner_step)"/>
+
+  <!-- Warm Champagne-Gold AI Sparkle Core -->
+  <path d="M 250.00,218.00 C 257.48,254.52 257.48,254.52 294.00,262.00 C 257.48,269.48 257.48,269.48 250.00,306.00 C 242.52,269.48 242.52,269.48 206.00,262.00 C 242.52,254.52 242.52,254.52 250.00,218.00 Z" fill="url(#v3_3a_star1)"/>
+  <path d="M 292.00,202.00 C 295.42,216.58 295.42,216.58 310.00,220.00 C 295.42,223.42 295.42,223.42 292.00,238.00 C 288.58,223.42 288.58,223.42 274.00,220.00 C 288.58,216.58 288.58,216.58 292.00,202.00 Z" fill="url(#v3_3a_star2)"/>
 </svg>

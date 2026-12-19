@@ -11,8 +11,8 @@
         "longDescription": "从云效工作项查清需求、验收条件和迭代分支，在本地用 Codex 开发和自测。合入前对比功能分支、主干和测试分支，提测时核对 GitLab 合入提交和 Jenkins 构建记录。",
         "category": "Developer Tools",
         "websiteURL": "https://github.com/dingquanxun/DevAssist",
-        "brandColor": "#247AF4",
-        "composerIcon": "./assets/logo.png",
+        "brandColor": "#D4914A",
+        "composerIcon": "./assets/composer-icon.png",
         "logo": "./assets/logo.png",
         "defaultPrompt": [
           "合入当前迭代前，核对功能分支和测试分支是否落后于 main，列出额外变更和冲突。",
