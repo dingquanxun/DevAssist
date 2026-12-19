@@ -5,12 +5,13 @@ import argparse
 import sys
 
 from yunxiao_core import (
-    agent_task, commands, doctor, jenkins_build, list_sprint_items, merge_check, release, settings,
+    agent_task, cli_io, commands, doctor, jenkins_build, list_sprint_items, merge_check, release, settings,
     sprint_query, sprint_setup, workitem_context,
 )
 
 
 COMMANDS = {
+    "devops": (cli_io.devops_main, "使用本机凭据执行云效 CLI 操作"),
     "workitem": (workitem_context.main, "查询工作项研发链路"),
     "sprint-query": (sprint_query.main, "查询迭代、test 分支和合入证据"),
     "sprint-items": (list_sprint_items.main, "汇总迭代内的工作项"),

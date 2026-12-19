@@ -14,10 +14,10 @@ ORG = "ALIBABA_CLOUD_YUNXIAO_ORGANIZATION_ID"
 REGION = "ALIBABA_CLOUD_YUNXIAO_API_BASE_URL"
 
 
-def query(operation, env):
+def query(operation, env, executable="aliyun"):
     try:
         result = subprocess.run(
-            ["aliyun", "devops", operation], env=env, stdin=subprocess.DEVNULL,
+            [executable, "devops", operation], env=env, stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True, timeout=45,
         )
         return json.loads(result.stdout)
@@ -42,7 +42,7 @@ def select_org(orgs):
     return orgs[int(choice) - 1]["id"]
 
 
-def connect(env):
+def connect(env, *, executable="aliyun"):
     if env.get(REGION, "").rstrip("/") == "https://openapi-rdc.aliyuncs.com":
         env.pop(REGION)
     if env.get(REGION):
@@ -62,8 +62,8 @@ def connect(env):
         if not env[TOKEN]:
             raise RuntimeError("未输入 Token，已取消。")
     if not env.get(REGION) and not env.get(ORG):
-        env[ORG] = select_org(query("base-list-organizations", env))
-    identity = query("base-get-user-by-token", env)
+        env[ORG] = select_org(query("base-list-organizations", env, executable))
+    identity = query("base-get-user-by-token", env, executable)
     if not isinstance(identity, dict) or not identity.get("id"):
         raise RuntimeError("无法核实云效账号，请检查本人信息读取权限。")
 

@@ -5,10 +5,10 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal, InvalidOperation
 import html
-import os
 import re
 import sys
 
+from . import desktop_auth
 from .cli_io import redact, safe_json
 from .gitlab_context import collect_merge_requests, links_in_text
 from .graph import Graph
@@ -146,7 +146,7 @@ def main(argv=None, *, prog=None):
 
     try:
         reference, org_id, project_id, input_url = resolve_reference(
-            args.workitem, args.organization_id, args.project, os.environ.get("ALIBABA_CLOUD_YUNXIAO_API_BASE_URL"),
+            args.workitem, args.organization_id, args.project, desktop_auth.setting(desktop_auth.REGION),
         )
         graph = WorkitemGraph(org_id)
         selected = graph.resolve_item(reference, project_id)

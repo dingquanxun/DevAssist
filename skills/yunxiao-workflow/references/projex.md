@@ -1,11 +1,12 @@
 # Projex CLI 公共用法
 
-所有云效命令均以 `aliyun devops` 开头。下文的 Shell 变量代表已解析的参数，传递工作项标题、描述、评论或 JSON 时按单个参数传入。用 `<命令> --help` 核对实际安装版本。
+在各技能目录中，所有单列的 `projex-*`、`base-*` 和 `flow-*` 操作统一以 `python3 ../../yunxiao_cli.py devops` 开头。也可以从本文件定位到[插件入口](../../../yunxiao_cli.py)后使用绝对路径。下文的 Shell 变量代表已解析的参数，传递工作项标题、描述、评论或 JSON 时按单个参数传入。只查看命令帮助时可用 `aliyun devops <操作名> --help`。
 
 ## 连接
 
 - 用 `aliyun plugin list` 检查 `aliyun-cli-devops`，用 `aliyun devops version` 验证。缺少云效命令时安装 `aliyun plugin install --names aliyun-cli-devops`。[阿里云 CLI 安装](https://help.aliyun.com/zh/cli/install-update-alibaba-cloud-cli)
-- CLI 从 `ALIBABA_CLOUD_YUNXIAO_ACCESS_TOKEN` 读取个人访问令牌。用 `test -n "${ALIBABA_CLOUD_YUNXIAO_ACCESS_TOKEN:-}"` 检查是否配置。中心站用 `ALIBABA_CLOUD_YUNXIAO_ORGANIZATION_ID` 或该次命令的 `--organization-id`，Region 站用 `ALIBABA_CLOUD_YUNXIAO_API_BASE_URL`。
+- 桌面端使用系统凭据库，直接调用共享 CLI 的工作流命令或 `devops` 子命令。先用 `doctor` 看配置状态，再用只读请求验证访问权限。桌面账号不要求当前对话的环境中有 Token。
+- 尚未配置时，提示本人在本机运行安装结果里的 `configure_token.py`。不要索取、打印或复制 Token。未配置桌面账号时仍支持原有云效环境变量。
 
 ## 解析项目、人员和字段
 

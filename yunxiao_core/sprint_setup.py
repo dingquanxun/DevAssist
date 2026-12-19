@@ -11,6 +11,7 @@ from pathlib import Path
 import sys
 import tempfile
 
+from . import desktop_auth
 from .cli_io import redact
 from .gitlab_context import verify_branch
 from .identifiers import RESOURCE_ID
@@ -45,8 +46,8 @@ def registration_targets(values):
 @contextmanager
 def project_write_lock(project_id, organization_id):
     # Serialize writes from this computer. The remote is reread before updating its description.
-    endpoint = os.environ.get("ALIBABA_CLOUD_YUNXIAO_API_BASE_URL", "")
-    organization = organization_id or os.environ.get("ALIBABA_CLOUD_YUNXIAO_ORGANIZATION_ID", "")
+    endpoint = desktop_auth.setting(desktop_auth.REGION)
+    organization = organization_id or desktop_auth.setting(desktop_auth.ORG)
     key = json.dumps([str(Path.home()), endpoint, organization, project_id])
     lockfile = Path(tempfile.gettempdir()) / f"yunxiao-sprint-{sha256(key.encode()).hexdigest()}.lock"
     with lockfile.open("ab") as handle:

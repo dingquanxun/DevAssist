@@ -64,10 +64,12 @@ class DependencyTests(unittest.TestCase):
     def test_missing_credentials_do_not_block_installation(self):
         output = io.StringIO()
         with patch.dict(os.environ, {}, clear=True), patch.object(install, "dependencies"), \
+                patch.object(install, "configured", return_value=False), \
                 patch.object(install, "install", return_value="1.0.0"), redirect_stdout(output):
             self.assertEqual(install.main([]), 0)
         self.assertIn("待配置", output.getvalue())
-        self.assertIn("start_codex.py", output.getvalue())
+        self.assertIn("configure_token.py", output.getvalue())
+        self.assertNotIn("start_codex.py", output.getvalue())
 
 
 class InstallTests(unittest.TestCase):
@@ -159,7 +161,7 @@ class PrivateLauncherTests(unittest.TestCase):
         env = {start.TOKEN: "dummy", start.ORG: "mine"}
         with patch.object(start, "query", return_value={"id": "me"}) as query:
             start.connect(env)
-            query.assert_called_once_with("base-get-user-by-token", env)
+            query.assert_called_once_with("base-get-user-by-token", env, "aliyun")
 
     def test_unconfirmed_region_sends_nothing(self):
         with patch.object(start, "query") as query, patch("builtins.input", return_value=""), \

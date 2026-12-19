@@ -4,12 +4,12 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
 
 from .assignment import ALLOWED_PERMISSIONS, reference_only, render_task
+from . import desktop_auth
 from .cli_io import record_list, redact
 from .gitlab_context import verify_branch
 from .gitlab_evidence import checkout_project
@@ -153,7 +153,7 @@ def main(argv=None, *, prog=None):
 
     try:
         reference, org_id, project_id, input_url = resolve_reference(
-            args.workitem, args.organization_id, args.project, os.environ.get("ALIBABA_CLOUD_YUNXIAO_API_BASE_URL"),
+            args.workitem, args.organization_id, args.project, desktop_auth.setting(desktop_auth.REGION),
         )
         if any(not name.strip() for name in args.app):
             raise ValueError("请提供迭代中登记的应用名。")

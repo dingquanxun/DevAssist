@@ -1,7 +1,7 @@
 """Bind closeout and effort operations to the selected Projex organization."""
 
-import os
 
+from . import desktop_auth
 from .cli_io import cli_json
 from .projex_cli import get_workitem as get, projex_json as call, resolve_reference
 from .sprint_setup import project_write_lock as lock
@@ -10,7 +10,7 @@ from .gateway import Base, Ledger
 
 
 def parse(reference, org, project):
-    return resolve_reference(reference, org, project, os.getenv("ALIBABA_CLOUD_YUNXIAO_API_BASE_URL"))
+    return resolve_reference(reference, org, project, desktop_auth.setting(desktop_auth.REGION))
 
 
 def resolve(reference, org, project):

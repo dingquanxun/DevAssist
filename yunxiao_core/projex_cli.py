@@ -1,8 +1,8 @@
 """Read and update Projex resources through the local Yunxiao CLI."""
 
-import os
 from urllib.parse import parse_qsl, quote, unquote, urlsplit
 
+from . import desktop_auth
 from .cli_io import cli_json, record_list
 from .identifiers import RESOURCE_ID
 
@@ -125,7 +125,7 @@ def sprint_pages(project_id, organization_id, *, name=None, status=None):
 
 
 def projex_web_root():
-    endpoint = os.environ.get("ALIBABA_CLOUD_YUNXIAO_API_BASE_URL", "")
+    endpoint = desktop_auth.setting(desktop_auth.REGION)
     if endpoint:
         host = urlsplit(endpoint if "://" in endpoint else f"https://{endpoint}").netloc
         if host and host.lower() != "openapi-rdc.aliyuncs.com":

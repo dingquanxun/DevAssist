@@ -8,6 +8,7 @@ from pathlib import Path
 from subprocess import TimeoutExpired
 
 from .cli_io import redact, safe_json
+from .desktop_auth import configured
 from .integrity import compare_builds, inspect_build
 
 PROG = "yunxiao-plugin"
@@ -42,6 +43,8 @@ def _dependencies():
 
 
 def _yunxiao(env):
+    if configured():
+        return "desktop_configured_unverified"
     if not env.get("ALIBABA_CLOUD_YUNXIAO_ACCESS_TOKEN"):
         return "missing_token"
     if not (env.get("ALIBABA_CLOUD_YUNXIAO_ORGANIZATION_ID")

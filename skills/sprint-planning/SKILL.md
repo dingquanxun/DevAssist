@@ -23,5 +23,5 @@ python3 ../../yunxiao_cli.py sprint-items --sprint-id "$sprint_id" \
 ## 写入排期
 
 1. 用户要求更新时，逐项查来源项目与工作项类型的字段配置，解析「迭代」「计划开始时间」「计划完成时间」等实际字段 ID。仅写入请求涉及的日期。目标迭代锁定或已归档时，说明状态并定位用户可选的目标。
-2. 用 `aliyun devops projex-update-workitem --id "$item_id" --biz-body "$body"` 更新。请求体把 `sprint` 指向真实迭代 ID，同时写入需要修改的计划日期字段。例如 `{"sprint":"<目标迭代 ID>","<计划完成时间字段 ID>":"<计划日期>"}`。跨项目使用工作项本身的 ID 和原项目字段定义。
+2. 用 `python3 ../../yunxiao_cli.py devops projex-update-workitem --id "$item_id" --biz-body "$body"` 更新。请求体把 `sprint` 指向真实迭代 ID，同时写入需要修改的计划日期字段。例如 `{"sprint":"<目标迭代 ID>","<计划完成时间字段 ID>":"<计划日期>"}`。跨项目使用工作项本身的 ID 和原项目字段定义。
 3. 读回工作项，核对 `sprint.id`、原 `space.id` 和请求中的日期。若云效拒绝跨项目分配或目标迭代对来源项目不可用，记录该项错误与原迭代。用户要汇总各项目分别落地的同一排期时，按各自真实迭代 ID 分别查，再合并可见进度。

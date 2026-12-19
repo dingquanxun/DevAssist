@@ -5,7 +5,7 @@ description: 查询云效工作项的研发链路、工时、评论和 GitLab MR
 
 # 查询云效项目与工作项
 
-使用本地 `aliyun devops`。连接、项目和人员定位、工作项类型与字段查询见 [Projex CLI 公共用法](references/projex.md)。示例中的 [共享 CLI](../../yunxiao_cli.py) 路径从本技能目录解析。执行时可以使用其绝对路径，保留当前工作目录。
+使用本插件的共享 CLI。下文单列的 `base-*`、`projex-*` 和 `flow-*` 操作统一通过 `python3 ../../yunxiao_cli.py devops` 执行。连接、项目和人员定位、工作项类型与字段查询见 [Projex CLI 公共用法](references/projex.md)。示例中的 [共享 CLI](../../yunxiao_cli.py) 路径从本技能目录解析。执行时可以使用其绝对路径，保留当前工作目录。
 
 ## 查迭代和提测分支
 
@@ -51,7 +51,7 @@ python3 ../../yunxiao_cli.py workitem "$workitem_url_or_number"
 ## 查询单项和流水线
 
 - Jenkins 使用 `jenkins-build --job-url "$job_url"` 查询最新构建，指定构建时加 `--number "$build_number"`。REST 查询读取本地 `JENKINS_URL`、`JENKINS_USER` 和 `JENKINS_API_TOKEN`。变量配置在 `~/.zshrc` 时，可用 `zsh -ic 'exec python3 "$@"' yunxiao "$cli" jenkins-build --job-url "$job_url"`，其中 `cli` 为共享 CLI 的绝对路径。迭代查询也可用这条方式启动。
-- 查组织用 `aliyun devops base-list-organizations`，查当前身份用 `aliyun devops base-get-user-by-token`。已有项目 ID 时用 `projex-get-project --id "$project_id"`。
+- 查组织用 `python3 ../../yunxiao_cli.py devops base-list-organizations`，查当前身份用 `python3 ../../yunxiao_cli.py devops base-get-user-by-token`。已有项目 ID 时用 `projex-get-project --id "$project_id"`。
 - 按项目查工作项用 `projex-search-workitems --space-id "$project_id" --category 'Req,Task,Bug'`。按项目集查时传项目集 ID 并加 `--space-type Program`。工作项详情用 `projex-get-workitem --id "$item_id"`。
 - 查 Flow 流水线时用 `flow-list-pipelines --pipeline-name "$name"` 找 ID，再用 `flow-get-latest-pipeline-run --pipeline-id "$pipeline_id"` 或 `flow-list-pipeline-runs --pipeline-id "$pipeline_id" --status FAIL`。通过 `flow-get-pipeline-run` 找失败任务 ID，再用 `flow-get-pipeline-job-run-log` 读日志。两者均需要 `--pipeline-id` 与 `--pipeline-run-id`，读取日志还需 `--job-id`。
 

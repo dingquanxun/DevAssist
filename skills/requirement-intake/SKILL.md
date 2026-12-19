@@ -11,7 +11,7 @@ description: 从云效业务需求池承接产品需求，在研发项目新建�
 2. 用户要方案时给出需求草稿。用户要求创建时，解析研发负责人，查目标项目的类型和必填字段，再创建需求。负责人按请求或用户明确指定的默认值填写。
 
    ```bash
-   aliyun devops projex-create-workitem --space-id "$development_project_id" \
+   python3 ../../yunxiao_cli.py devops projex-create-workitem --space-id "$development_project_id" \
      --workitem-type-id "$technical_type_id" --assigned-to "$owner_id" \
      --subject "$subject" --format-type MARKDOWN --description "$description" \
      --custom-field-values "$required_fields"
@@ -20,7 +20,7 @@ description: 从云效业务需求池承接产品需求，在研发项目新建�
 3. 用创建返回的 `id` 或已找到的技术需求 ID 建立 `ASSOCIATED` 关系。业务与技术需求各自保留原归属，关联关系用于追溯来源。
 
    ```bash
-   aliyun devops projex-create-workitem-relation-record --id "$technical_id" \
+   python3 ../../yunxiao_cli.py devops projex-create-workitem-relation-record --id "$technical_id" \
      --relation-type ASSOCIATED --workitem-id "$source_id"
    ```
 

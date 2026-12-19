@@ -19,11 +19,11 @@ if __name__ == "__main__":
         sys.exit("请使用 Python 3.9 或更高版本。")
     sys.path.insert(0, str(ROOT if SOURCE else BUNDLE))
 from yunxiao_core.cli_io import CREDENTIAL_VARIABLES
+from yunxiao_core.desktop_auth import configured
 from yunxiao_core.integrity import compare_builds, inspect_build
 
 MARKET = "yunxiao-local"
 PLUGIN = "yunxiao@" + MARKET
-TOKEN = "ALIBABA_CLOUD_YUNXIAO_ACCESS_TOKEN"
 
 
 def run(args, *, probe=False, timeout=45):
@@ -175,12 +175,14 @@ def main(argv=None):
         print(error, file=sys.stderr)
         return 1
     print(f"云效插件 {version} 已启用，依赖、构建和安装文件核对通过。")
-    if os.getenv(TOKEN):
-        print("检测到云效 Token。尚未联网验证账号权限。")
+    if sys.platform.startswith("linux") and not Path("/usr/bin/secret-tool").is_file():
+        print("桌面凭据还需系统的 secret-tool 和 Secret Service。请先补齐这两项。")
+    if configured():
+        print("本机已有桌面账号配置，未联网验证。可直接在 Codex 桌面端新开对话。")
+        print("仅在需要更换 Token 或组织时，才需本人重新运行以下命令。")
     else:
-        print("待配置云效个人 Token。请勿发到聊天里。")
-    print("请在自己的项目终端中运行以下命令，按提示在本机配置 Token 并启动 Codex。")
-    command = [sys.executable, str(ROOT / "scripts" / "start_codex.py")]
+        print("桌面端待配置。请本人在本机终端运行一次以下命令，按提示粘贴 Token。请勿发到聊天里。")
+    command = [sys.executable, str(ROOT / "scripts" / "configure_token.py")]
     if os.name == "nt":
         print("& " + " ".join("'" + part.replace("'", "''") + "'" for part in command))
     else:

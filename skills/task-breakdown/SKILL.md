@@ -11,7 +11,7 @@ description: 把云效技术需求拆成可独立验收的子任务，确定负�
 2. 用户要求录入时，在父需求实际归属项目查已启用的任务类型。用 `projex-list-workitem-relation-workitem-types --id "$requirement_type_id" --relation-type SUB` 核对可关联类型，再读任务的必填字段和预计工时字段 ID。
 
    ```bash
-   aliyun devops projex-create-workitem --space-id "$source_project_id" \
+   python3 ../../yunxiao_cli.py devops projex-create-workitem --space-id "$source_project_id" \
      --workitem-type-id "$task_type_id" --parent-id "$requirement_id" \
      --assigned-to "$owner_id" --subject "$subject" --format-type MARKDOWN \
      --description "$description" --custom-field-values "$fields"
