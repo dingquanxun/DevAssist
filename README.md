@@ -2,7 +2,33 @@
 
 在本地 Codex 聊天里查询云效需求、任务、迭代和工时，登记 GitLab test 分支，并生成可交给 Coding Agent 的开工任务。云效操作通过本机的 `aliyun devops` 执行，GitLab 查询使用 `glab` 或本机 Git 凭据。 [云效 CLI 文档](https://help.aliyun.com/zh/yunxiao/developer-reference/) · [GitLab CLI 文档](https://docs.gitlab.com/cli/)
 
-[在 Codex 中使用](#在-codex-中使用) · [安装与连接](#安装与连接) · [从终端调用](#从终端调用) · [项目结构](#项目结构)
+[让 Codex 安装](#让-codex-安装) · [在 Codex 中使用](#在-codex-中使用) · [安装与连接](#安装与连接) · [从终端调用](#从终端调用) · [项目结构](#项目结构)
+
+## 让 Codex 安装
+
+把这段话复制到本地 Codex 对话里。
+
+```text
+https://github.com/dingquanxun/yunxiao-plugin
+请帮我安装这个云效插件。把仓库克隆到本机长期保留的目录，已有就复用。
+检查并补齐依赖，运行 python3 scripts/install.py，确认插件已启用。
+把配置 Token 的本机命令留给我自己跑。不要在聊天里索取或显示 Token。
+```
+
+装好后，点云效工作台右上角的头像，进入「个人设置」→「个人访问令牌」，[新建 Token](https://help.aliyun.com/zh/yunxiao/developer-reference/obtain-personal-access-token/)。首次查询按需勾选读取本人信息、组织列表、项目、工作项和迭代的权限。在自己的项目终端运行 Codex 给出的 `start_codex.py` 命令，按提示粘贴 Token。终端会隐藏输入。
+
+启动脚本复用本机配置。中心版只有一个组织时自动选中，有多个时在本机选一个。验证本人身份后，会在当前项目启动 Codex。Token 通过本次进程的环境传递，脚本不把它写入文件。使用已配置凭据的 Codex 桌面端时，直接在项目里新开对话即可。
+
+<details>
+<summary>安装脚本的行为、依赖和排查方法</summary>
+
+- 由 Codex 准备 Git 和 Python 3.9+。新安装可放在 `~/.local/share/yunxiao-plugin`。若已注册 `yunxiao-local`，先用 `codex plugin marketplace list --json` 核对原目录和仓库来源。需要更新时，仅对来源一致、工作区干净的默认分支执行 `git pull --ff-only`。不要覆盖另一个同名源。
+- 在仓库根目录执行 [`python3 scripts/install.py`](scripts/install.py)。脚本检查 Git 2.38+、Codex CLI、阿里云 CLI 和云效扩展，按需用本机已有的 Homebrew、npm 或 `aliyun plugin install` 补装。缺少适用的包管理器时，请 Codex 根据操作系统按[官方说明](#安装与连接)补齐缺项，确认 PATH 生效后重跑。Windows 有 Python 启动器时可用 `py -3 scripts/install.py`。
+- 脚本构建插件、注册本地源，并核对启用状态、版本和实际安装内容。重复运行会跳过已通过的步骤。`--check` 只检查。`--with-gitlab` 额外准备查询 MR 的 `glab`。GitLab、Jenkins 的授权按需配置。
+- 安装不需要云效 Token。仅本人在项目终端运行 [`start_codex.py`](scripts/start_codex.py)，不要把 Token 放进命令行参数。中心版自动查组织需要读取组织列表的权限，已有组织 ID 时跳过查询。Region 版先按[连接云效](#连接云效)配置实例的 HTTPS 接入地址。启动脚本不会修改已经打开的桌面端环境。
+- 用自己的链接试查一条工作项。账号验证成功后，具体项目的访问仍取决于个人权限。
+
+</details>
 
 ## 在 Codex 中使用
 
