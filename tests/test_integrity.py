@@ -22,6 +22,22 @@ def _make_plugin(root, is_src=False, version="1.0.0", cmds=("run", "check"), bod
 
 
 class IntegrityTests(unittest.TestCase):
+    def test_icon_is_checked_in_the_source_and_the_installed_bundle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = _make_plugin(Path(tmp) / "src", is_src=True)
+            bnd = _make_plugin(Path(tmp) / "bundle")
+            source_icon = src / "adapters" / "codex" / "assets" / "logo.png"
+            installed_icon = bnd / "assets" / "logo.png"
+            for icon in (source_icon, installed_icon):
+                icon.parent.mkdir()
+                icon.write_bytes(b"initial icon")
+            write_build_info(src, bnd)
+            self.assertTrue(compare_builds(src, bnd)["matches"])
+            source_icon.write_bytes(b"updated icon")
+            self.assertFalse(compare_builds(src, bnd)["matches"])
+            installed_icon.unlink()
+            self.assertEqual(inspect_build(bnd)["status"], "modified")
+
     def test_write_inspect_and_compare(self):
         with tempfile.TemporaryDirectory() as tmp:
             src = _make_plugin(Path(tmp) / "src", is_src=True)

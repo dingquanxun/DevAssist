@@ -1,6 +1,19 @@
-# 云效 DevOps
+<img src="adapters/codex/assets/logo.png" width="88" height="88" alt="DevAssist">
 
-在本地 Codex 聊天里查询云效需求、任务、迭代和工时，登记 GitLab test 分支，并生成可交给 Coding Agent 的开工任务。云效操作通过本机的 `aliyun devops` 执行，GitLab 查询使用 `glab` 或本机 Git 凭据。 [云效 CLI 文档](https://help.aliyun.com/zh/yunxiao/developer-reference/) · [GitLab CLI 文档](https://docs.gitlab.com/cli/)
+# DevAssist
+
+**Codex 里的本地开发工作流**
+
+在本地项目里给 Codex 一条云效工作项链接，先查清楚这次要改什么、怎么验收、合到哪条分支。写完代码，再对照 GitLab 的合入提交和 Jenkins 的构建记录，确定测试环境该验哪一版。
+
+## 一条需求怎么走到上线
+
+1. **需求评审通过后**，创建技术需求并关联原业务需求。拆成可验收的工作项，排进迭代，登记各应用的测试分支。
+2. 在对应仓库的 `feat` 分支上**开发和自测**，补上回归测试。合入前检查功能分支和迭代测试分支是否落后于主干，有没有冲突或多带的提交。
+3. **提测前**，把通过检查的功能分支合入本轮 `test` 分支并推送。从 `test` 部署到 UAT，核对提交、构建号和环境部署记录，再交给测试同事验收。
+4. **UAT 验收通过后**，从验收的那次提交拉出 `prod` 分支，从 `prod` 部署到生产。生产验证通过后，把 `prod` 合回主干（`main` 或 `master`）。
+
+DevAssist 通过本机的 `aliyun devops`、Git、`glab` 和 Jenkins 查询记录。合入、推送和部署要按项目的授权和发布流程执行。 [云效 CLI 文档](https://help.aliyun.com/zh/yunxiao/developer-reference/) · [GitLab CLI 文档](https://docs.gitlab.com/cli/)
 
 [让 Codex 安装](#让-codex-安装) · [在 Codex 中使用](#在-codex-中使用) · [安装与连接](#安装与连接) · [从终端调用](#从终端调用) · [项目结构](#项目结构)
 
@@ -9,10 +22,10 @@
 把这段话复制到本地 Codex 对话里。
 
 ```text
-https://github.com/dingquanxun/yunxiao-plugin
-请帮我在 Codex 桌面端安装云效插件。已有仓库就核对来源，更新后复用。
-检查并补齐依赖，运行 python3 scripts/install.py，确认插件已启用。
-把首次配置命令发给我。我自己在本机输入 Token，别在聊天里索取或显示它。
+https://github.com/dingquanxun/DevAssist
+请在 Codex 桌面端安装 DevAssist。已有本地副本时，先核对来源再更新。
+检查并补齐依赖，运行 python3 scripts/install.py，确认已启用。
+把首次配置命令发给我。云效 Token 我自己在本机填，别在对话里索取或显示。
 ```
 
 装好后，只需在这台电脑上配置一次。
@@ -21,12 +34,14 @@ https://github.com/dingquanxun/yunxiao-plugin
 2. 在自己的终端运行安装结果里的 [`configure_token.py`](scripts/configure_token.py) 完整命令。按提示粘贴 Token，输入会隐藏。中心版只有一个组织时自动选中，有多个时选一次。Region 版先按[连接云效](#连接云效)提供实例 HTTPS 地址，核对地址后再继续。
 3. 看到「云效账号已保存」就可以关闭终端。以后直接打开 Codex 桌面端，在项目里新开对话，发 `$yunxiao:agent-start 帮我看 <子任务链接> 的验收标准和测试分支，只查询。`
 
-插件将验证过的账号保存在当前用户的系统凭据库。macOS 使用钥匙串，Windows 使用凭据管理器，Linux 需要桌面 Secret Service 和 `/usr/bin/secret-tool`。首次访问时系统可能要求授权。Token 过期、撤销或需要换组织时，重新运行同一条配置命令。给命令加 `--clear` 可删除本机保存的账号，云效端的撤销操作仍要在云效完成。
+DevAssist 将验证过的账号保存在当前用户的系统凭据库。macOS 使用钥匙串，Windows 使用凭据管理器，Linux 需要桌面 Secret Service 和 `/usr/bin/secret-tool`。首次访问时系统可能要求授权。Token 过期、撤销或需要换组织时，重新运行同一条配置命令。给命令加 `--clear` 可删除本机保存的账号，云效端的撤销操作仍要在云效完成。
+
+**已经装过旧版的同事**可以沿用原来的本地目录。确认 `origin` 指向 `dingquanxun/yunxiao-plugin` 后，可以运行 `git remote set-url origin https://github.com/dingquanxun/DevAssist.git` 更新地址。Codex 的插件标识 `yunxiao@yunxiao-local`、技能前缀 `$yunxiao:` 和本机凭据位置保持不变，已保存的有效 Token 可以继续使用。
 
 <details>
 <summary>安装脚本的行为、依赖和排查方法</summary>
 
-- 由 Codex 准备 Git 和 Python 3.9+。新安装可放在 `~/.local/share/yunxiao-plugin`。若已注册 `yunxiao-local`，先用 `codex plugin marketplace list --json` 核对原目录和仓库来源。需要更新时，仅对来源一致、工作区干净的默认分支执行 `git pull --ff-only`。不要覆盖另一个同名源。
+- 由 Codex 准备 Git 和 Python 3.9+。新安装可放在 `~/.local/share/DevAssist`。若已注册 `yunxiao-local`，先用 `codex plugin marketplace list --json` 核对原目录和仓库来源。需要更新时，仅对来源一致、工作区干净的默认分支执行 `git pull --ff-only`。不要覆盖另一个同名源。
 - 在仓库根目录执行 [`python3 scripts/install.py`](scripts/install.py)。脚本检查 Git 2.38+、Codex CLI、阿里云 CLI 和云效扩展，按需用本机已有的 Homebrew、npm 或 `aliyun plugin install` 补装。缺少适用的包管理器时，请 Codex 根据操作系统按[官方说明](#安装与连接)补齐缺项，确认 PATH 生效后重跑。Windows 有 Python 启动器时可用 `py -3 scripts/install.py`。
 - 脚本构建插件、注册本地源，并核对启用状态、版本和实际安装内容。重复运行会跳过已通过的步骤。`--check` 只检查。`--with-gitlab` 额外准备查询 MR 的 `glab`。GitLab、Jenkins 的授权按需配置。
 - 安装和离线检查不会读取凭据库。请本人在本机运行配置命令，不在参数、聊天、仓库或 Codex 配置文件中填写 Token。账号信息与配置时的阿里云 CLI 路径一起保存在系统凭据库，插件只向对应云效 CLI 进程传入保存的 Token。更换 CLI 安装位置时也要重新配置。
@@ -37,7 +52,7 @@ https://github.com/dingquanxun/yunxiao-plugin
 
 ## 在 Codex 中使用
 
-启用「云效 DevOps」后，新开一个本地 Codex 聊天。复制下表的请求，把尖括号内的内容换成实际值。优先粘贴云效分享链接，涉及多个项目时把来源项目或项目集一起说明。
+启用 DevAssist 后，在本地项目里新开一个 Codex 对话。复制下表的请求，把尖括号内的内容换成实际值。优先粘贴云效分享链接，涉及多个项目时把来源项目或项目集一起说明。
 
 | 要做什么 | 可复制到 Codex 的请求 |
 | --- | --- |
@@ -117,7 +132,7 @@ codex plugin add yunxiao@yunxiao-local
 codex plugin list --marketplace yunxiao-local
 ```
 
-更新时重新构建，再运行 `codex plugin add yunxiao@yunxiao-local`。桌面端也可以在构建和注册源后，从插件目录的「云效插件」源安装「云效 DevOps」。 [Codex 本地插件安装](https://developers.openai.com/plugins/build/plugins#how-local-marketplaces-work)
+更新时重新构建，再运行 `codex plugin add yunxiao@yunxiao-local`。桌面端也可以在构建和注册源后，在插件目录中选择「DevAssist」源并安装「DevAssist」。 [Codex 本地插件安装](https://developers.openai.com/plugins/build/plugins#how-local-marketplaces-work)
 
 用 `python3 plugins/yunxiao/yunxiao_cli.py doctor --compare "$installed_plugin_dir"` 核对实际安装目录与本次构建。即使版本号相同，也要检查内容摘要和可用命令。诊断在本地完成，凭据已配置仍需通过实际的只读请求验证权限。
 
@@ -291,7 +306,7 @@ Codex 加载技能，技能通过共享命令行调用共用的云效、GitLab �
 | [yunxiao_core/](yunxiao_core/) | 云效、GitLab 和 Jenkins 访问、迭代、分支与开工任务。 |
 | [yunxiao_cli.py](yunxiao_cli.py) | 共享命令行入口。 |
 | [skills/](skills/) | 用户意图、输入和操作步骤。 |
-| [adapters/codex/](adapters/codex/) | Codex 插件清单和打包脚本。 |
+| [adapters/codex/](adapters/codex/) | Codex 插件清单、打包脚本和 [DevAssist 图标](adapters/codex/assets/logo.svg)。 |
 | [.claude-plugin/marketplace.json](.claude-plugin/marketplace.json) | Codex 用于发现本地插件的兼容清单。 |
 
 构建脚本将共享源码和 Codex 清单打包到 `plugins/yunxiao/`。包内原有 `skills/yunxiao-workflow/scripts/` 命令继续转发给共用业务包。

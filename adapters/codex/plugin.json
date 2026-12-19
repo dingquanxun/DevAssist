@@ -2,14 +2,18 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "yunxiao",
   "version": "0.11.0",
-  "description": "通过云效 CLI 协作研发需求和迭代，登记 GitLab test 分支，预检合入基线和冲突，查询 Jenkins 构建并生成 Coding Agent 开工任务。",
+  "description": "在 Codex 里从云效工作项开始本地开发，检查 GitLab 合入条件，核对迭代分支和 Jenkins 构建。",
   "extensions": {
     "com.openai": {
       "interface": {
-        "displayName": "云效 DevOps",
-        "shortDescription": "云效需求、任务、迭代与 GitLab 协作",
-        "longDescription": "查询云效工作项和 GitLab 合并请求，登记迭代 test 分支，预检功能分支合入前的主干差距和冲突，核对 Jenkins 构建，或生成 Coding Agent 开工任务。",
+        "displayName": "DevAssist",
+        "shortDescription": "Codex 里的本地开发工作流",
+        "longDescription": "从云效工作项查清需求、验收条件和迭代分支，在本地用 Codex 开发和自测。合入前对比功能分支、主干和测试分支，提测时核对 GitLab 合入提交和 Jenkins 构建记录。",
         "category": "Developer Tools",
+        "websiteURL": "https://github.com/dingquanxun/DevAssist",
+        "brandColor": "#6244FF",
+        "composerIcon": "./assets/logo.png",
+        "logo": "./assets/logo.png",
         "defaultPrompt": [
           "合入当前迭代前，核对功能分支和测试分支是否落后于 main，列出额外变更和冲突。",
           "查进行中的云效迭代，核对应用的 test 分支、合入提交和已配置的 Jenkins 构建。",

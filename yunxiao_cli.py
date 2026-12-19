@@ -29,7 +29,7 @@ COMMANDS = {
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
-    parser = argparse.ArgumentParser(description="云效、GitLab 与 Jenkins 工作流")
+    parser = argparse.ArgumentParser(description="DevAssist · 本地开发工作流")
     commands = parser.add_subparsers(dest="command", required=True)
     for name, (_, description) in COMMANDS.items():
         commands.add_parser(name, help=description)

@@ -76,7 +76,15 @@ def _collect_digest(base, manifest):
         raise ValueError("插件目录结构不完整")
     files = [_guard(main_py, base), _guard(manifest, base)]
     core_py = 0
-    for sub, py_only in ((core_dir, True), (skills_dir, False)):
+    directories = [core_dir, skills_dir]
+    # New bundles include the icon next to their manifest. Older bundles have no assets.
+    assets = manifest.parent / "assets"
+    if assets.exists() or assets.is_symlink():
+        _guard(assets, base)
+        if not assets.is_dir():
+            raise ValueError("插件资源目录无效")
+        directories.append(assets)
+    for sub in directories:
         _guard(sub, base)
         for cur, dirs, names in os.walk(sub, followlinks=False):
             cpath = Path(cur)
@@ -89,7 +97,7 @@ def _collect_digest(base, manifest):
                     continue
                 fp = _guard(cpath / name, base)
                 files.append(fp)
-                core_py += int(py_only and name.endswith(".py"))
+                core_py += int(sub == core_dir and name.endswith(".py"))
     if core_py == 0:
         raise ValueError("core 目录缺少 Python 模块")
     h = hashlib.sha256()

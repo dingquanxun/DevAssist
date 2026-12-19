@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from scripts import configure_token
 from yunxiao_cli import main
-from yunxiao_core import desktop_auth as auth, doctor
+from yunxiao_core import credential_store, desktop_auth as auth, doctor
 from yunxiao_core.cli_io import cli_json
 from yunxiao_core.projex_cli import get_workitem, projex_web_root
 
@@ -35,6 +35,19 @@ class DesktopAccountTest(unittest.TestCase):
         self.vault = stack.enter_context(patch.object(auth, "credential", side_effect=fake))
         self.addCleanup(auth._read.cache_clear)
         self.account = {auth.TOKEN: "fake-private-token", auth.ORG: "org-a"}
+
+    def test_devassist_reuses_the_original_desktop_account_without_writing_it(self):
+        legacy = Path.home() / ".config" / "yunxiao-plugin" / "desktop.enabled"
+        legacy.parent.mkdir(parents=True)
+        legacy.touch()
+        self.store = json.dumps(dict(self.account, cli=self.exe)).encode()
+        self.assertEqual(credential_store.SERVICE, "com.github.dingquanxun.yunxiao-plugin")
+        self.assertEqual(credential_store.ACCOUNT, "codex-desktop")
+        command, env = auth.invocation(["aliyun", "devops", "base-get-user-by-token"])
+        self.assertEqual(command[0], self.exe)
+        self.assertEqual(env[auth.ORG], self.account[auth.ORG])
+        self.assertEqual(env[auth.TOKEN], self.account[auth.TOKEN])
+        self.vault.assert_called_once_with("read")
 
     def test_configure_once_then_fresh_process_uses_it(self):
         output = io.StringIO()

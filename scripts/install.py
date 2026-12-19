@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install the local Yunxiao plugin for Codex. No cloud account is required."""
+"""Install DevAssist for Codex. No cloud account is required."""
 import argparse
 import json
 import os
@@ -161,7 +161,7 @@ def install(check):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="检查依赖，构建并安装云效 Codex 插件。无需 Token。")
+    parser = argparse.ArgumentParser(description="检查依赖，构建并安装 DevAssist。无需 Token。")
     parser.add_argument("--check", action="store_true", help="仅检查，不安装依赖、不构建、不注册")
     parser.add_argument("--with-gitlab", action="store_true", help="同时准备查询 GitLab MR 所需的 glab")
     args = parser.parse_args(argv)
@@ -174,7 +174,7 @@ def main(argv=None):
     except RuntimeError as error:
         print(error, file=sys.stderr)
         return 1
-    print(f"云效插件 {version} 已启用，依赖、构建和安装文件核对通过。")
+    print(f"DevAssist {version} 已启用，依赖、构建和安装文件核对通过。")
     if sys.platform.startswith("linux") and not Path("/usr/bin/secret-tool").is_file():
         print("桌面凭据还需系统的 secret-tool 和 Secret Service。请先补齐这两项。")
     if configured():

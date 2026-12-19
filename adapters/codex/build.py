@@ -22,6 +22,7 @@ def assemble(bundle):
     shutil.copytree(ROOT / "skills", bundle / "skills", ignore=IGNORED_FILES)
     shutil.copy2(ROOT / "yunxiao_cli.py", bundle / "yunxiao_cli.py")
     shutil.copy2(Path(__file__).with_name("plugin.json"), bundle / "plugin.json")
+    shutil.copytree(Path(__file__).with_name("assets"), bundle / "assets", ignore=IGNORED_FILES)
 
     legacy = bundle / "skills" / "yunxiao-workflow" / "scripts"
     legacy.mkdir()

@@ -1,7 +1,7 @@
 {
   "name": "yunxiao-local",
   "interface": {
-    "displayName": "云效插件"
+    "displayName": "DevAssist"
   },
   "plugins": [
     {

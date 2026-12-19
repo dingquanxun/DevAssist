@@ -31,13 +31,13 @@ def settings():
         values = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError as error:
         if configured_path:
-            raise ValueError(f"找不到云效插件配置文件 {path}。") from error
+            raise ValueError(f"找不到 DevAssist 配置文件 {path}。") from error
         values = {}
     except (OSError, ValueError) as error:
-        raise ValueError(f"无法读取云效插件的 JSON 配置 {path}。") from error
+        raise ValueError(f"无法读取 DevAssist 的 JSON 配置 {path}。") from error
 
     if not isinstance(values, dict):
-        raise ValueError("云效插件配置应为 JSON 对象。")
+        raise ValueError("DevAssist 配置应为 JSON 对象。")
     host = values.get("gitlabHost", DEFAULT_GITLAB_HOST)
     if not isinstance(host, str) or not HOSTNAME.fullmatch(host.strip().lower()):
         raise ValueError("gitlabHost 应为 GitLab 主机名，例如 gitlab.example.com。")

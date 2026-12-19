@@ -1,7 +1,9 @@
 import io
+import json
 import os
 from pathlib import Path
 import subprocess
+import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import call, patch
@@ -67,6 +69,7 @@ class DependencyTests(unittest.TestCase):
                 patch.object(install, "configured", return_value=False), \
                 patch.object(install, "install", return_value="1.0.0"), redirect_stdout(output):
             self.assertEqual(install.main([]), 0)
+        self.assertIn("DevAssist 1.0.0 已启用", output.getvalue())
         self.assertIn("待配置", output.getvalue())
         self.assertIn("configure_token.py", output.getvalue())
         self.assertNotIn("start_codex.py", output.getvalue())
@@ -84,6 +87,29 @@ class InstallTests(unittest.TestCase):
                 "version": self.version, "status": "valid"}), patch.object(install, "matches", return_value=True)):
             context.start()
             self.addCleanup(context.stop)
+
+    def test_devassist_keeps_installed_plugin_and_skill_ids(self):
+        market = json.loads((install.ROOT / ".claude-plugin/marketplace.json").read_text(encoding="utf-8"))
+        plugin = json.loads((install.ROOT / "adapters/codex/plugin.json").read_text(encoding="utf-8"))
+        self.assertEqual(market["interface"]["displayName"], "DevAssist")
+        self.assertEqual(plugin["extensions"]["com.openai"]["interface"]["displayName"], "DevAssist")
+        self.assertEqual(plugin["name"], "yunxiao")
+        self.assertEqual(market["plugins"][0]["name"], plugin["name"])
+        self.assertEqual(market["name"], "yunxiao-local")
+        self.assertEqual(install.PLUGIN, f'{plugin["name"]}@{market["name"]}')
+
+    def test_devassist_icons_resolve_in_the_built_plugin(self):
+        from adapters.codex.build import assemble
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = Path(tmp)
+            assemble(bundle)
+            plugin = json.loads((bundle / "plugin.json").read_text(encoding="utf-8"))
+            ui = plugin["extensions"]["com.openai"]["interface"]
+            self.assertEqual(ui["websiteURL"], "https://github.com/dingquanxun/DevAssist")
+            for field in ("logo", "composerIcon"):
+                self.assertTrue(ui[field].startswith("./assets/"))
+                self.assertTrue((bundle / ui[field]).read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
 
     def test_first_use_builds_registers_and_verifies_actual_path(self):
         with patch.object(install, "plugin", side_effect=[
