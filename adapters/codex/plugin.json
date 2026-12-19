@@ -1,6 +1,6 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "yunxiao",
+  "name": "devassist",
   "version": "0.11.0",
   "description": "在 Codex 里从云效工作项开始本地开发，检查 GitLab 合入条件，核对迭代分支和 Jenkins 构建。",
   "extensions": {

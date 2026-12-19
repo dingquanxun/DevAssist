@@ -1,14 +1,14 @@
 {
-  "name": "yunxiao-local",
+  "name": "devassist-local",
   "interface": {
     "displayName": "DevAssist"
   },
   "plugins": [
     {
-      "name": "yunxiao",
+      "name": "devassist",
       "source": {
         "source": "local",
-        "path": "./plugins/yunxiao"
+        "path": "./plugins/devassist"
       },
       "policy": {
         "installation": "AVAILABLE",

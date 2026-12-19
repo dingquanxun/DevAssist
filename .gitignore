@@ -1,3 +1,6 @@
+/plugins/devassist/
+/plugins/.devassist-build-*/
+# Generated files left by installations before the marketplace rename.
 /plugins/yunxiao/
 /plugins/.yunxiao-build-*/
 __pycache__/

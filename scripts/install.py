@@ -11,7 +11,12 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-BUNDLE = ROOT / "plugins" / "yunxiao"
+NAME = "devassist"
+MARKET = "devassist-local"
+PLUGIN = f"{NAME}@{MARKET}"
+OLD_MARKET = "yunxiao-local"
+OLD_PLUGIN = f"yunxiao@{OLD_MARKET}"
+BUNDLE = ROOT / "plugins" / NAME
 SOURCE = (ROOT / "adapters" / "codex" / "plugin.json").is_file()
 if __name__ == "__main__":
     sys.dont_write_bytecode = True
@@ -21,9 +26,6 @@ if __name__ == "__main__":
 from yunxiao_core.cli_io import CREDENTIAL_VARIABLES
 from yunxiao_core.desktop_auth import configured
 from yunxiao_core.integrity import compare_builds, inspect_build
-
-MARKET = "yunxiao-local"
-PLUGIN = "yunxiao@" + MARKET
 
 
 def run(args, *, probe=False, timeout=45):
@@ -107,8 +109,52 @@ def marketplace_exists():
     source = matches[0].get("marketplaceSource") or {}
     if (len(matches) != 1 or not isinstance(source, dict) or source.get("sourceType") != "local"
             or not source.get("source") or Path(source["source"]).resolve() != ROOT):
-        raise RuntimeError("已有同名 yunxiao-local 指向其他位置。请先核对原目录，未覆盖或移除原插件源。")
+        raise RuntimeError(f"已有同名 {MARKET} 指向其他位置。请先核对原目录，未覆盖或移除原插件源。")
     return True
+
+
+def local_marketplaces(home):
+    # The CLI lists the name in the current manifest, even if config.toml still
+    # registers this checkout under the old key. Only the CLI should write it.
+    try:
+        raw = (home / "config.toml").read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return set()
+    if OLD_MARKET not in raw:
+        return set()
+    try:
+        import tomllib
+    except ImportError:  # Python 3.9 and 3.10
+        try:
+            import tomli as tomllib
+        except ImportError:
+            try:
+                from pip._vendor import tomli as tomllib
+            except ImportError:
+                raise RuntimeError("迁移旧插件源需要解析 TOML。请使用 Python 3.11+ 或安装 tomli。") from None
+    config = tomllib.loads(raw)
+    markets = config.get("marketplaces", {})
+    plugins = config.get("plugins", {})
+    if not isinstance(markets, dict) or not isinstance(plugins, dict):
+        raise RuntimeError("无法核对 Codex 插件和市场配置，未修改插件源。")
+    local = set()
+    for name in (OLD_MARKET, MARKET):
+        if name not in markets:
+            continue
+        entry = markets[name]
+        path = entry.get("source") if isinstance(entry, dict) else None
+        if (isinstance(path, str) and path and entry.get("source_type") == "local"
+                and Path(path).is_absolute() and Path(path).resolve() == ROOT):
+            local.add(name)
+        elif name == MARKET:
+            raise RuntimeError(f"已有同名 {MARKET} 指向其他位置，未修改插件源。")
+    if OLD_MARKET in local:
+        settings = plugins.get(OLD_PLUGIN, {})
+        if (set(markets[OLD_MARKET]) - {"source_type", "source"}
+                or any(key.endswith("@" + OLD_MARKET) and key != OLD_PLUGIN for key in plugins)
+                or not isinstance(settings, dict) or set(settings) - {"enabled"}):
+            raise RuntimeError("旧市场有其他插件或自定义设置，已保留，请先核对旧插件配置。")
+    return local
 
 
 def matches(base, target):
@@ -128,6 +174,10 @@ def enabled(version):
 
 def install(check):
     registered = marketplace_exists()
+    home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex").expanduser()
+    migrating = OLD_MARKET in local_marketplaces(home)
+    if check and migrating:
+        raise RuntimeError("检测到旧插件源，请去掉 --check 运行安装以完成迁移。")
     if not SOURCE:
         if inspect_build(BUNDLE)["status"] != "valid":
             raise RuntimeError("预构建包校验失败。请重新获取完整安装包。")
@@ -138,25 +188,30 @@ def install(check):
         build()
         if not matches(ROOT, BUNDLE):
             raise RuntimeError("构建与源码不一致，已停止安装。")
-    if not registered:
+    if not registered or migrating:
         if check:
-            raise RuntimeError("尚未注册 yunxiao-local。")
+            raise RuntimeError(f"尚未注册 {MARKET}。")
         plugin("marketplace", "add", ".")
         if not marketplace_exists():
-            raise RuntimeError("注册后未找到 yunxiao-local。")
+            raise RuntimeError(f"注册后未找到 {MARKET}。")
     version = inspect_build(BUNDLE)["version"]
-    home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex").expanduser()
-    cached = home / "plugins" / "cache" / MARKET / "yunxiao" / version
-    if enabled(version) and matches(BUNDLE, cached):
-        return version
-    if check:
-        raise RuntimeError("插件尚未启用，或安装内容与构建不一致。请去掉 --check 运行安装。")
-    result = plugin("add", PLUGIN)
-    if (result.get("pluginId") != PLUGIN or result.get("version") != version
-            or not result.get("installedPath") or not enabled(version)):
-        raise RuntimeError("插件安装后未能确认版本或启用状态。")
-    if not matches(BUNDLE, Path(result["installedPath"])):
-        raise RuntimeError("Codex 实际安装的文件与构建不一致。")
+    cached = home / "plugins" / "cache" / MARKET / NAME / version
+    if not (enabled(version) and matches(BUNDLE, cached)):
+        if check:
+            raise RuntimeError("插件尚未启用，或安装内容与构建不一致。请去掉 --check 运行安装。")
+        result = plugin("add", PLUGIN)
+        if (result.get("pluginId") != PLUGIN or result.get("version") != version
+                or not result.get("installedPath") or not enabled(version)):
+            raise RuntimeError("插件安装后未能确认版本或启用状态。")
+        if not matches(BUNDLE, Path(result["installedPath"])):
+            raise RuntimeError("Codex 实际安装的文件与构建不一致。")
+    if migrating:
+        if local_marketplaces(home) != {OLD_MARKET, MARKET}:
+            raise RuntimeError("无法确认新旧市场都指向当前目录，未移除旧插件。")
+        plugin("remove", OLD_PLUGIN)
+        plugin("marketplace", "remove", OLD_MARKET)
+        if OLD_MARKET in local_marketplaces(home) or not marketplace_exists() or not enabled(version):
+            raise RuntimeError("迁移后未能确认插件状态，请重新运行安装脚本。")
     return version
 
 
@@ -175,6 +230,7 @@ def main(argv=None):
         print(error, file=sys.stderr)
         return 1
     print(f"DevAssist {version} 已启用，依赖、构建和安装文件核对通过。")
+    print(f"插件 {PLUGIN}，在新对话中使用 ${NAME}:agent-start。")
     if sys.platform.startswith("linux") and not Path("/usr/bin/secret-tool").is_file():
         print("桌面凭据还需系统的 secret-tool 和 Secret Service。请先补齐这两项。")
     if configured():

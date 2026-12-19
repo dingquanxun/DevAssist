@@ -70,6 +70,8 @@ class DependencyTests(unittest.TestCase):
                 patch.object(install, "install", return_value="1.0.0"), redirect_stdout(output):
             self.assertEqual(install.main([]), 0)
         self.assertIn("DevAssist 1.0.0 已启用", output.getvalue())
+        self.assertIn("devassist@devassist-local", output.getvalue())
+        self.assertIn("$devassist:agent-start", output.getvalue())
         self.assertIn("待配置", output.getvalue())
         self.assertIn("configure_token.py", output.getvalue())
         self.assertNotIn("start_codex.py", output.getvalue())
@@ -77,6 +79,12 @@ class DependencyTests(unittest.TestCase):
 
 class InstallTests(unittest.TestCase):
     def setUp(self):
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        self.home = Path(home.name)
+        env = patch.dict(os.environ, {"CODEX_HOME": home.name})
+        env.start()
+        self.addCleanup(env.stop)
         self.source = {"name": install.MARKET, "marketplaceSource": {
             "sourceType": "local", "source": str(install.ROOT)}}
         self.version = "0.11.0"
@@ -88,14 +96,19 @@ class InstallTests(unittest.TestCase):
             context.start()
             self.addCleanup(context.stop)
 
-    def test_devassist_keeps_installed_plugin_and_skill_ids(self):
+    def test_devassist_namespace_matches_marketplace_build_and_installer(self):
+        from adapters.codex.build import OUTPUT
+
         market = json.loads((install.ROOT / ".claude-plugin/marketplace.json").read_text(encoding="utf-8"))
         plugin = json.loads((install.ROOT / "adapters/codex/plugin.json").read_text(encoding="utf-8"))
         self.assertEqual(market["interface"]["displayName"], "DevAssist")
         self.assertEqual(plugin["extensions"]["com.openai"]["interface"]["displayName"], "DevAssist")
-        self.assertEqual(plugin["name"], "yunxiao")
+        self.assertEqual(plugin["name"], "devassist")
         self.assertEqual(market["plugins"][0]["name"], plugin["name"])
-        self.assertEqual(market["name"], "yunxiao-local")
+        self.assertEqual(market["name"], "devassist-local")
+        self.assertEqual(market["plugins"][0]["source"]["path"], "./plugins/devassist")
+        self.assertEqual(OUTPUT, install.ROOT / market["plugins"][0]["source"]["path"])
+        self.assertEqual(install.BUNDLE, OUTPUT)
         self.assertEqual(install.PLUGIN, f'{plugin["name"]}@{market["name"]}')
 
     def test_devassist_icons_resolve_in_the_built_plugin(self):
@@ -130,6 +143,106 @@ class InstallTests(unittest.TestCase):
             self.assertEqual(install.install(False), self.version)
             self.assertEqual(cli.call_args_list, [call("marketplace", "list"),
                                                   call("list", "--marketplace", install.MARKET)])
+        install.matches.assert_called_with(
+            install.BUNDLE, self.home / "plugins/cache/devassist-local/devassist" / self.version)
+
+    def legacy_config(self, root=None):
+        data = ('[marketplaces.yunxiao-local]\nsource_type = "local"\n'
+                f'source = {json.dumps(str(root or install.ROOT))}\n'
+                '[plugins."yunxiao@yunxiao-local"]\nenabled = true\n')
+        config = self.home / "config.toml"
+        config.write_text(data, encoding="utf-8")
+        return config
+
+    def test_checkout_upgrade_registers_new_key_before_retiring_old_plugin(self):
+        # The CLI can already display the new manifest name while the old key is stored.
+        config = self.legacy_config()
+        listing = {"marketplaces": [self.source]}
+        legacy = config.read_text(encoding="utf-8")
+        updated = legacy.replace("yunxiao", "devassist")
+
+        def cli(*args):
+            if args == ("marketplace", "list"):
+                return listing
+            if args == ("marketplace", "add", "."):
+                config.write_text(legacy + updated, encoding="utf-8")
+            elif args == ("marketplace", "remove", "yunxiao-local"):
+                config.write_text(updated, encoding="utf-8")
+            elif args == ("list", "--marketplace", "devassist-local"):
+                return {"installed": [self.plugin]}
+            elif args != ("remove", "yunxiao@yunxiao-local"):
+                self.fail(args)
+            return {}
+
+        with patch.object(install, "plugin", side_effect=cli) as cmd:
+            self.assertEqual(install.install(False), self.version)
+            cmd.assert_has_calls([call("list", "--marketplace", "devassist-local"),
+                                  call("remove", "yunxiao@yunxiao-local"),
+                                  call("marketplace", "remove", "yunxiao-local")])
+            self.assertEqual(config.read_text(encoding="utf-8"), updated)
+
+    def test_check_only_reports_pending_upgrade(self):
+        config = self.legacy_config()
+        before = config.read_bytes()
+        with patch.object(install, "plugin", return_value={"marketplaces": [self.source]}) as cli:
+            with self.assertRaisesRegex(RuntimeError, "迁移"):
+                install.install(True)
+            cli.assert_called_once_with("marketplace", "list")
+        self.assertEqual(config.read_bytes(), before)
+
+    def test_failed_upgrade_keeps_old_plugin_until_the_new_copy_matches(self):
+        config = self.legacy_config()
+        before = config.read_bytes()
+        listing = {"marketplaces": [self.source]}
+        install.matches.side_effect = [True, False]
+        with patch.object(install, "plugin", side_effect=[
+                listing, {}, listing, {"installed": []}, self.result, {"installed": [self.plugin]}]) as cli:
+            with self.assertRaisesRegex(RuntimeError, "安装的文件"):
+                install.install(False)
+            self.assertFalse(any("remove" in c.args for c in cli.call_args_list))
+        self.assertEqual(config.read_bytes(), before)
+
+    def test_old_source_elsewhere_is_never_removed(self):
+        self.legacy_config(self.home / "separate repo")
+        with patch.object(install, "plugin", side_effect=[
+                {"marketplaces": [self.source]}, {"installed": [self.plugin]}]) as cli:
+            self.assertEqual(install.install(False), self.version)
+            self.assertEqual(cli.call_count, 2)
+
+    def test_shared_marketplace_and_custom_settings_are_preserved(self):
+        for extra in ('[plugins."other@yunxiao-local"]\nenabled = true',
+                      '[plugins."yunxiao@yunxiao-local".settings]\nmode = "custom"',
+                      '[marketplaces.yunxiao-local.settings]\nmode = "custom"'):
+            with self.subTest(extra=extra):
+                config = self.legacy_config()
+                before = config.read_text(encoding="utf-8") + extra + "\n"
+                config.write_text(before, encoding="utf-8")
+                with patch.object(install, "plugin", return_value={"marketplaces": [self.source]}) as cli:
+                    with self.assertRaisesRegex(RuntimeError, "其他插件或自定义设置"):
+                        install.install(False)
+                    cli.assert_called_once_with("marketplace", "list")
+                self.assertEqual(config.read_text(encoding="utf-8"), before)
+
+    def test_new_registration_elsewhere_blocks_migration_even_if_cli_shows_this_copy(self):
+        config = self.legacy_config()
+        before = (config.read_text(encoding="utf-8") +
+                  '[marketplaces.devassist-local]\nsource_type = "local"\n' +
+                  f'source = {json.dumps(str(self.home / "other"))}\n')
+        config.write_text(before, encoding="utf-8")
+        with patch.object(install, "plugin", return_value={"marketplaces": [self.source]}) as cli:
+            with self.assertRaisesRegex(RuntimeError, "其他位置"):
+                install.install(False)
+            cli.assert_called_once_with("marketplace", "list")
+        self.assertEqual(config.read_text(encoding="utf-8"), before)
+
+    def test_registration_must_persist_before_cleanup(self):
+        self.legacy_config()
+        listing = {"marketplaces": [self.source]}
+        with patch.object(install, "plugin", side_effect=[
+                listing, {}, listing, {"installed": [self.plugin]}]) as cli:
+            with self.assertRaisesRegex(RuntimeError, "未移除"):
+                install.install(False)
+            self.assertFalse(any("remove" in c.args for c in cli.call_args_list))
 
     def test_conflicting_source_is_untouched(self):
         self.source["marketplaceSource"]["source"] = "/somewhere-else"

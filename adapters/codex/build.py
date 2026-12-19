@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from yunxiao_core.integrity import write_build_info
 
-OUTPUT = ROOT / "plugins" / "yunxiao"
+OUTPUT = ROOT / "plugins" / "devassist"
 GENERATED_MARKER = ".generated-by-codex-build"
 LEGACY_MODULES = ("workitem_context", "sprint_query", "list_sprint_items", "sprint_setup", "agent_task")
 IGNORED_FILES = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store")
@@ -44,9 +44,9 @@ if __name__ == "__main__":
 
 def build():
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(prefix=".yunxiao-build-", dir=OUTPUT.parent) as directory:
+    with TemporaryDirectory(prefix=".devassist-build-", dir=OUTPUT.parent) as directory:
         staging = Path(directory)
-        bundle = staging / "yunxiao"
+        bundle = staging / OUTPUT.name
         bundle.mkdir()
         assemble(bundle)
         write_build_info(ROOT, bundle)

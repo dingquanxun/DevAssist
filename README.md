@@ -36,17 +36,20 @@ https://github.com/dingquanxun/DevAssist
 
 1. 点云效工作台右上角头像，进入「个人设置」→「个人访问令牌」，[新建 Token](https://help.aliyun.com/zh/yunxiao/developer-reference/obtain-personal-access-token/)。首次查询按需勾选读取本人信息、组织列表、项目、工作项和迭代的权限。
 2. 在自己的终端运行安装结果里的 [`configure_token.py`](scripts/configure_token.py) 完整命令。按提示粘贴 Token，输入会隐藏。中心版只有一个组织时自动选中，有多个时选一次。Region 版先按[连接云效](#连接云效)提供实例 HTTPS 地址，核对地址后再继续。
-3. 看到「云效账号已保存」就可以关闭终端。以后直接打开 Codex 桌面端，在项目里新开对话，发 `$yunxiao:agent-start 帮我看 <子任务链接> 的验收标准和测试分支，只查询。`
+3. 看到「云效账号已保存」就可以关闭终端。以后直接打开 Codex 桌面端，在项目里新开对话，发 `$devassist:agent-start 帮我看 <子任务链接> 的验收标准和测试分支，只查询。`
 
 DevAssist 将验证过的账号保存在当前用户的系统凭据库。macOS 使用钥匙串，Windows 使用凭据管理器，Linux 需要桌面 Secret Service 和 `/usr/bin/secret-tool`。首次访问时系统可能要求授权。Token 过期、撤销或需要换组织时，重新运行同一条配置命令。给命令加 `--clear` 可删除本机保存的账号，云效端的撤销操作仍要在云效完成。
 
-**已经装过旧版的同事**可以沿用原来的本地目录。确认 `origin` 指向 `dingquanxun/yunxiao-plugin` 后，可以运行 `git remote set-url origin https://github.com/dingquanxun/DevAssist.git` 更新地址。Codex 的插件标识 `yunxiao@yunxiao-local`、技能前缀 `$yunxiao:` 和本机凭据位置保持不变，已保存的有效 Token 可以继续使用。
+**已经装过旧版的同事**可以沿用原来的本地目录。确认 `origin` 指向 `dingquanxun/yunxiao-plugin` 后，可以运行 `git remote set-url origin https://github.com/dingquanxun/DevAssist.git` 更新地址。拉取更新后，在原目录运行 `python3 scripts/install.py`。脚本先安装并验证 `devassist@devassist-local`，再移除同一目录的旧插件和旧市场注册。其他目录的插件源保持原样。
+
+在 Codex 新开对话，用 `$devassist:agent-start` 试查一条工作项。以前保存的提示词只需要把冒号前的技能前缀换成 `$devassist`，冒号后的技能名不变。已保存的有效 Token、组织、团队配置和环境变量继续使用。
 
 <details>
 <summary>安装脚本的行为、依赖和排查方法</summary>
 
-- 由 Codex 准备 Git 和 Python 3.9+。新安装可放在 `~/.local/share/DevAssist`。若已注册 `yunxiao-local`，先用 `codex plugin marketplace list --json` 核对原目录和仓库来源。需要更新时，仅对来源一致、工作区干净的默认分支执行 `git pull --ff-only`。不要覆盖另一个同名源。
+- 由 Codex 准备 Git 和 Python 3.9+。新安装可放在 `~/.local/share/DevAssist`。若之前装过 DevAssist 或原云效插件，先用 `codex plugin marketplace list --json` 核对原目录和仓库来源。需要更新时，仅对来源一致、工作区干净的默认分支执行 `git pull --ff-only`。不要覆盖另一个同名源。
 - 在仓库根目录执行 [`python3 scripts/install.py`](scripts/install.py)。脚本检查 Git 2.38+、Codex CLI、阿里云 CLI 和云效扩展，按需用本机已有的 Homebrew、npm 或 `aliyun plugin install` 补装。缺少适用的包管理器时，请 Codex 根据操作系统按[官方说明](#安装与连接)补齐缺项，确认 PATH 生效后重跑。Windows 有 Python 启动器时可用 `py -3 scripts/install.py`。
+- 从旧市场迁移时，如果 Python 3.9 或 3.10 提示缺少 TOML 解析器，改用 Python 3.11+ 或安装 `tomli` 再运行。若旧市场还有其他插件或自定义设置，脚本会保留原配置并提示核对。
 - 脚本构建插件、注册本地源，并核对启用状态、版本和实际安装内容。重复运行会跳过已通过的步骤。`--check` 只检查。`--with-gitlab` 额外准备查询 MR 的 `glab`。GitLab、Jenkins 的授权按需配置。
 - 安装和离线检查不会读取凭据库。请本人在本机运行配置命令，不在参数、聊天、仓库或 Codex 配置文件中填写 Token。账号信息与配置时的阿里云 CLI 路径一起保存在系统凭据库，插件只向对应云效 CLI 进程传入保存的 Token。更换 CLI 安装位置时也要重新配置。
 - 已保存的桌面账号优先。桌面账号不可读时请解锁凭据库或重新配置。未配置桌面账号时，仍可使用原有环境变量方式。安装和使用需在同一系统和用户下进行，WSL 与原生 Windows 凭据环境不同。
@@ -56,23 +59,23 @@ DevAssist 将验证过的账号保存在当前用户的系统凭据库。macOS �
 
 ## 在 Codex 中使用
 
-启用 DevAssist 后，在本地项目里新开一个 Codex 对话。复制下表的请求，把尖括号内的内容换成实际值。优先粘贴云效分享链接，涉及多个项目时把来源项目或项目集一起说明。
+在插件市场 `devassist-local` 启用 DevAssist 后，在本地项目里新开一个 Codex 对话。复制下表的请求，把尖括号内的内容换成实际值。优先粘贴云效分享链接，涉及多个项目时把来源项目或项目集一起说明。
 
 | 要做什么 | 可复制到 Codex 的请求 |
 | --- | --- |
-| 查工作项研发链路 | `$yunxiao:yunxiao-workflow 查 <工作项链接> 的关联需求、子任务、迭代、工时、最新评论和 GitLab MR。` |
-| 承接业务需求 | `$yunxiao:requirement-intake 根据 <业务需求链接>，在 <研发项目> 创建一条技术类需求，并关联原业务需求。` |
-| 拆任务和估时 | `$yunxiao:task-breakdown 根据 <技术需求链接> 拆分子任务，先给出各任务的验收点、负责人和预计工时草稿。` |
-| 补登记 test 分支 | `$yunxiao:sprint-setup 给 <迭代链接> 的 API 补登记 test 分支 <GitLab 分支链接>。` |
-| 排入迭代 | `$yunxiao:sprint-planning 把 <工作项链接> 排入 <迭代链接>，计划开始 <开始日期>，计划完成 <结束日期>。` |
-| 生成开工任务 | `$yunxiao:agent-start 为 <工作项分享链接> 生成开工任务，涉及 API、Web。` |
-| 合入前检查 | `$yunxiao:gitlab 只读检查 <仓库目录> 中的 <功能分支> 合入 <迭代链接> 登记的 API 测试分支，列出落后 main 的提交、额外变更和冲突。` |
-| 收尾并录入工时 | `$yunxiao:sprint-closeout 在 <迭代链接> 中将 <任务编号> 设为已完成，实际工时填写 5.5 小时。` |
-| 查评论或发布进展 | `$yunxiao:task-comments 给 <工作项链接> 发布评论「联调已通过，待测试环境回归」。` |
-| 查 GitLab 合并请求 | `$yunxiao:gitlab 核对 <GitLab MR 链接> 的状态、源分支和目标分支。` |
-| 查 Jenkins 构建 | `$yunxiao:yunxiao-workflow 查 <迭代链接> 里 Web 的 test 分支及最新匹配的 Jenkins 构建，Job 是 <Jenkins Job 链接>。` |
+| 查工作项研发链路 | `$devassist:yunxiao-workflow 查 <工作项链接> 的关联需求、子任务、迭代、工时、最新评论和 GitLab MR。` |
+| 承接业务需求 | `$devassist:requirement-intake 根据 <业务需求链接>，在 <研发项目> 创建一条技术类需求，并关联原业务需求。` |
+| 拆任务和估时 | `$devassist:task-breakdown 根据 <技术需求链接> 拆分子任务，先给出各任务的验收点、负责人和预计工时草稿。` |
+| 补登记 test 分支 | `$devassist:sprint-setup 给 <迭代链接> 的 API 补登记 test 分支 <GitLab 分支链接>。` |
+| 排入迭代 | `$devassist:sprint-planning 把 <工作项链接> 排入 <迭代链接>，计划开始 <开始日期>，计划完成 <结束日期>。` |
+| 生成开工任务 | `$devassist:agent-start 为 <工作项分享链接> 生成开工任务，涉及 API、Web。` |
+| 合入前检查 | `$devassist:gitlab 只读检查 <仓库目录> 中的 <功能分支> 合入 <迭代链接> 登记的 API 测试分支，列出落后 main 的提交、额外变更和冲突。` |
+| 收尾并录入工时 | `$devassist:sprint-closeout 在 <迭代链接> 中将 <任务编号> 设为已完成，实际工时填写 5.5 小时。` |
+| 查评论或发布进展 | `$devassist:task-comments 给 <工作项链接> 发布评论「联调已通过，待测试环境回归」。` |
+| 查 GitLab 合并请求 | `$devassist:gitlab 核对 <GitLab MR 链接> 的状态、源分支和目标分支。` |
+| 查 Jenkins 构建 | `$devassist:yunxiao-workflow 查 <迭代链接> 里 Web 的 test 分支及最新匹配的 Jenkins 构建，Job 是 <Jenkins Job 链接>。` |
 
-需要排查 Flow 时，可以用 `$yunxiao:yunxiao-workflow` 查询指定流水线的运行记录和失败日志。
+需要排查 Flow 时，可以用 `$devassist:yunxiao-workflow` 查询指定流水线的运行记录和失败日志。
 
 产品需求来自业务需求池，技术需求在研发项目承接时关联原需求。拆分后可以继续要求把草稿写成子任务，再安排排期。跨项目汇总按实际迭代 ID 查工作项，工时字段和完成状态按各工作项所在项目的配置处理。收尾缺少实际工时的任务会列为待补。
 
@@ -81,7 +84,7 @@ DevAssist 将验证过的账号保存在当前用户的系统凭据库。macOS �
 新建迭代时提供项目、名称、起止日期和负责人，分支可以一起登记。本轮目标可以一并写进迭代描述。
 
 ```text
-$yunxiao:sprint-setup 在 <研发项目> 创建 <迭代名>，起止日期为 <开始日期> 到 <结束日期>，负责人是 <负责人>。API 的 test 分支为 <GitLab 分支链接>。
+$devassist:sprint-setup 在 <研发项目> 创建 <迭代名>，起止日期为 <开始日期> 到 <结束日期>，负责人是 <负责人>。API 的 test 分支为 <GitLab 分支链接>。
 ```
 
 给已有迭代补登记时，提供迭代链接和各应用的分支链接。也可以分别提供应用名、完整仓库链接和分支名。插件先核对远端分支。补登记提交原迭代名称和新描述，并按毫秒值核对读回的起止时间，同时核对负责人。
@@ -105,16 +108,16 @@ $yunxiao:sprint-setup 在 <研发项目> 创建 <迭代名>，起止日期为 <�
 ### 查进行中的迭代与提测证据
 
 ```text
-$yunxiao:yunxiao-workflow 查 <研发项目> 进行中的迭代。
+$devassist:yunxiao-workflow 查 <研发项目> 进行中的迭代。
 ```
 
 插件按迭代状态 `DOING` 查询。接口筛选为空时会逐页检查完整列表。拿到迭代链接后，可以继续查询具体应用和工作项的合入情况。
 
 ```text
-$yunxiao:yunxiao-workflow 核对 <迭代链接> 里 API 的 test 分支，给出 <工作项编号> 的合入提交。
+$devassist:yunxiao-workflow 核对 <迭代链接> 里 API 的 test 分支，给出 <工作项编号> 的合入提交。
 ```
 
-报告附工作项链接、远端分支和匹配到的合入提交。查询会逐项读取指定范围内的评论，Git 未命中或暂不可用时也会读取。评论读取失败的工作项需单独核对。要登记已确认的构建号，可用 `$yunxiao:task-comments` 把下面的记录发布到对应工作项，后续查询会按应用和分支关联。
+报告附工作项链接、远端分支和匹配到的合入提交。查询会逐项读取指定范围内的评论，Git 未命中或暂不可用时也会读取。评论读取失败的工作项需单独核对。要登记已确认的构建号，可用 `$devassist:task-comments` 把下面的记录发布到对应工作项，后续查询会按应用和分支关联。
 
 ```text
 测试环境构建 | API | <test 分支名> | <环境名> | <实际构建号>
@@ -130,15 +133,15 @@ $yunxiao:yunxiao-workflow 核对 <迭代链接> 里 API 的 test 分支，给出
 
 ```bash
 python3 adapters/codex/build.py
-python3 yunxiao_cli.py doctor --compare plugins/yunxiao
+python3 yunxiao_cli.py doctor --compare plugins/devassist
 codex plugin marketplace add .
-codex plugin add yunxiao@yunxiao-local
-codex plugin list --marketplace yunxiao-local
+codex plugin add devassist@devassist-local
+codex plugin list --marketplace devassist-local
 ```
 
-更新时重新构建，再运行 `codex plugin add yunxiao@yunxiao-local`。桌面端也可以在构建和注册源后，在插件目录中选择「DevAssist」源并安装「DevAssist」。 [Codex 本地插件安装](https://developers.openai.com/plugins/build/plugins#how-local-marketplaces-work)
+更新时重新构建，再运行 `codex plugin add devassist@devassist-local`。桌面端也可以在构建和注册后，选择 `devassist-local` 市场并安装 DevAssist。旧版升级请使用上面的安装脚本，让它一并处理旧注册。 [Codex 本地插件安装](https://developers.openai.com/plugins/build/plugins#how-local-marketplaces-work)
 
-用 `python3 plugins/yunxiao/yunxiao_cli.py doctor --compare "$installed_plugin_dir"` 核对实际安装目录与本次构建。即使版本号相同，也要检查内容摘要和可用命令。诊断在本地完成，凭据已配置仍需通过实际的只读请求验证权限。
+用 `python3 plugins/devassist/yunxiao_cli.py doctor --compare "$installed_plugin_dir"` 核对实际安装目录与本次构建。即使版本号相同，也要检查内容摘要和可用命令。诊断在本地完成，凭据已配置仍需通过实际的只读请求验证权限。
 
 ### 配置团队默认值
 
@@ -313,4 +316,4 @@ Codex 加载技能，技能通过共享命令行调用共用的云效、GitLab �
 | [adapters/codex/](adapters/codex/) | Codex 插件清单、打包脚本和 [DevAssist 图标](adapters/codex/assets/logo.svg)。 |
 | [.claude-plugin/marketplace.json](.claude-plugin/marketplace.json) | Codex 用于发现本地插件的兼容清单。 |
 
-构建脚本将共享源码和 Codex 清单打包到 `plugins/yunxiao/`。包内原有 `skills/yunxiao-workflow/scripts/` 命令继续转发给共用业务包。
+构建脚本将共享源码和 Codex 清单打包到 `plugins/devassist/`。包内原有 `skills/yunxiao-workflow/scripts/` 命令继续转发给共用业务包。

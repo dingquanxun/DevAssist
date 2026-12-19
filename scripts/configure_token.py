@@ -8,7 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 if __name__ == "__main__":
-    sys.path.insert(0, str(ROOT if (ROOT / "yunxiao_core").is_dir() else ROOT / "plugins" / "yunxiao"))
+    sys.path.insert(0, str(ROOT if (ROOT / "yunxiao_core").is_dir() else ROOT / "plugins" / "devassist"))
     sys.path.insert(0, str(ROOT / "scripts"))
     from start_codex import connect
 else:
