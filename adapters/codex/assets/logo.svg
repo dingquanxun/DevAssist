@@ -1,37 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 20 88 88" width="1024" height="1024" role="img" aria-label="DevAssist">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="1024" height="1024" role="img" aria-label="DevAssist">
   <title>DevAssist</title>
-  <defs>
-    <linearGradient id="trunk" x1="0" y1="0" x2="0" y2="1">
-      <stop offset=".165" stop-color="#9625F9"/>
-      <stop offset=".52" stop-color="#3D43FF"/>
-      <stop offset=".835" stop-color="#0878FA"/>
-    </linearGradient>
-    <linearGradient id="top" gradientUnits="userSpaceOnUse" x1="40" y1="35" x2="89" y2="63">
-      <stop offset=".06" stop-color="#9625F9"/>
-      <stop offset=".24" stop-color="#D721D4"/>
-      <stop offset=".46" stop-color="#FA208C"/>
-      <stop offset=".72" stop-color="#FF4C4B"/>
-      <stop offset=".965" stop-color="#FF9011"/>
-    </linearGradient>
-    <linearGradient id="bottom" gradientUnits="userSpaceOnUse" x1="40" y1="93" x2="89" y2="65">
-      <stop offset=".06" stop-color="#0878FA"/>
-      <stop offset=".28" stop-color="#00B3EF"/>
-      <stop offset=".5" stop-color="#00D1A4"/>
-      <stop offset=".71" stop-color="#5DDB4A"/>
-      <stop offset=".86" stop-color="#D7D51A"/>
-      <stop offset=".965" stop-color="#FF9011"/>
-    </linearGradient>
-    <linearGradient id="branch" gradientUnits="userSpaceOnUse" x1="28" y1="74" x2="74" y2="52">
-      <stop stop-color="#00D6E8"/>
-      <stop offset=".32" stop-color="#009BFF"/>
-      <stop offset=".56" stop-color="#6244FF"/>
-      <stop offset=".79" stop-color="#C518ED"/>
-      <stop offset="1" stop-color="#FA138F"/>
-    </linearGradient>
-  </defs>
-  <path fill="url(#trunk)" d="M28 25H42V103H28Z"/>
-  <path fill="url(#top)" d="M28 25H61C85 25 101 40 101 64.35H87C87 48 77 38 61 38H28Z"/>
-  <path fill="url(#bottom)" d="M28 90H61C77 90 87 80 87 64H101C101 88 85 103 61 103H28Z"/>
-  <path fill="none" stroke="url(#branch)" stroke-width="8" d="M28 74H41C55 74 52 55 68 55"/>
-  <circle cx="69" cy="55" r="8.5" fill="url(#branch)"/>
+  <desc>Three connected nodes and a clockwise iteration arrow.</desc>
+  <g transform="translate(2 3)" fill="#247AF4">
+    <g fill="none" stroke="#247AF4" stroke-width="10.5" stroke-linecap="round">
+      <path d="M72 18.7A46 46 0 1 1 33.4 29.6"/>
+      <path d="M20.5 79H36C57 79 49 58 69 58"/>
+    </g>
+    <path d="M16.5 26L42 20L36 45.5Z" stroke="#247AF4" stroke-width="5" stroke-linejoin="round"/>
+    <circle cx="72" cy="18.7" r="12"/>
+    <circle cx="20.5" cy="79" r="12"/>
+    <circle cx="70" cy="58" r="12"/>
+  </g>
 </svg>
