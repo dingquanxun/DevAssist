@@ -6,6 +6,10 @@
 
 在本地项目里给 Codex 一条云效工作项链接，先查清楚这次要改什么、怎么验收、合到哪条分支。写完代码，再对照 GitLab 的合入提交和 Jenkins 的构建记录，确定测试环境该验哪一版。
 
+[下载分享 PPT](docs/workshop/DevAssist.pptx?raw=1) · [下载团队练习包](docs/workshop/DevAssist-workshop.zip?raw=1) · [让 Codex 安装](#让-codex-安装)
+
+练习包解压后打开 `开始使用.html`，可以复制安装提示词，也可以跟着 DEV-27 练一次提测和发布。离线演练只需要 Python 3.9+ 和 Git 2.38+，不需要 Token。运行 `python3 demo.py --step` 时，脚本在临时仓库里操作，UAT 和生产部署使用模拟记录。
+
 ## 一条需求怎么走到上线
 
 1. **需求评审通过后**，创建技术需求并关联原业务需求。拆成可验收的工作项，排进迭代，登记各应用的测试分支。
