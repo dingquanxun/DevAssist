@@ -159,7 +159,9 @@ class InstallTests(unittest.TestCase):
         config = self.legacy_config()
         listing = {"marketplaces": [self.source]}
         legacy = config.read_text(encoding="utf-8")
-        updated = legacy.replace("yunxiao", "devassist")
+        # The checkout path may still include "yunxiao" after the upgrade.
+        updated = (legacy.replace("[marketplaces.yunxiao-local]", "[marketplaces.devassist-local]")
+                   .replace('[plugins."yunxiao@yunxiao-local"]', '[plugins."devassist@devassist-local"]'))
 
         def cli(*args):
             if args == ("marketplace", "list"):
