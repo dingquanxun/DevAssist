@@ -8,12 +8,7 @@ import sys
 from typing import Any
 
 from . import desktop_auth
-
-
-CREDENTIAL_VARIABLES = (
-    "ALIBABA_CLOUD_YUNXIAO_ACCESS_TOKEN", "GITLAB_TOKEN", "GITLAB_ACCESS_TOKEN",
-    "OAUTH_TOKEN", "GLAB_TOKEN", "CI_JOB_TOKEN", "JENKINS_API_TOKEN", "JENKINS_TOKEN",
-)
+from .desktop_auth import CREDENTIAL_VARIABLES
 
 
 def redact(text):

@@ -8,6 +8,7 @@ import shutil
 import subprocess
 from urllib.parse import quote, unquote, urlencode, urlsplit
 
+from . import desktop_auth, gitlab_api
 from .cli_io import cli_json, record_list
 from .identifiers import SERIAL_NUMBER
 from .settings import settings
@@ -55,7 +56,15 @@ def links_in_text(text):
 
 
 def gitlab_get(endpoint, context, paginate=False):
-    command = ["glab", "api", "--hostname", settings().gitlab_host, "--method", "GET"]
+    host = settings().gitlab_host
+    if desktop_auth.configured("gitlab"):
+        account = desktop_auth.read_service("gitlab")
+        if account["host"] != host:
+            raise RuntimeError("团队 GitLab 主机与已保存的账号不一致，请先核对配置。")
+        return gitlab_api.read(host, account["token"], endpoint, paginate=paginate)
+    if not shutil.which("glab"):
+        raise RuntimeError("请在本机运行 configure_token.py --service gitlab，或使用已登录的 glab。")
+    command = ["glab", "api", "--hostname", host, "--method", "GET"]
     if paginate:
         command.append("--paginate")
     return cli_json([*command, endpoint], context)
@@ -98,16 +107,19 @@ def run_git(*args, timeout=15, isolated=False):
 
 
 def verify_branch(project, branch):
-    """Confirm an exact remote ref with glab or the existing Git credentials."""
+    """Confirm an exact remote ref with the API or existing Git credentials."""
     target = f"{project}@{branch}"
-    if shutil.which("glab"):
+    desktop = desktop_auth.configured("gitlab")
+    if desktop or shutil.which("glab"):
         endpoint = f"projects/{quote(project, safe='')}/repository/branches/{quote(branch, safe='')}"
         try:
             result = gitlab_get(endpoint, f"GitLab 分支 {target}")
             if isinstance(result, dict) and result.get("name") == branch:
-                return BranchHead(str((result.get("commit") or {}).get("id") or ""), "glab")
+                return BranchHead(str((result.get("commit") or {}).get("id") or ""),
+                                  "gitlab_api" if desktop else "glab")
         except RuntimeError:
-            pass
+            if desktop:
+                raise
 
     ref = f"refs/heads/{branch}"
     for remote in git_remotes(project):
@@ -155,10 +167,10 @@ def collect_merge_requests(items, links_by_id, enabled):
             mr["workitem_matches"][item_id] = evidence
     if not enabled:
         return {"status": "links_only", "merge_requests": list(requests.values()), "warnings": []}
-    if not shutil.which("glab"):
+    if not desktop_auth.configured("gitlab") and not shutil.which("glab"):
         return {
             "status": "unavailable", "merge_requests": list(requests.values()),
-            "warnings": [f"glab is unavailable on PATH for {settings().gitlab_host}"],
+            "warnings": ["尚未配置 GitLab 桌面账号，也未找到 glab。请运行 configure_token.py --service gitlab。"],
         }
 
     warnings = []

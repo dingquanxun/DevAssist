@@ -1,0 +1,30 @@
+"""Read JSON without forwarding authenticated requests to a redirect target."""
+import json
+from http.client import HTTPException
+from urllib.error import HTTPError, URLError
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+
+class DirectRequests(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def get_json(url, service, header, value, token):
+    request = Request(url, headers={"Accept": "application/json"})
+    request.add_unredirected_header(header, value)
+    try:
+        with build_opener(DirectRequests()).open(request, timeout=15) as response:
+            data = json.load(response)
+            next_page = response.headers.get("X-Next-Page")
+    except HTTPError as error:
+        raise RuntimeError(f"{service} 返回 HTTP {error.code}，请核对实例地址、Token 和读取权限。") from None
+    except (URLError, OSError, HTTPException):
+        raise RuntimeError(f"无法连接 {service}，请检查网络和 HTTPS 配置。") from None
+    except ValueError:
+        raise RuntimeError(f"{service} 响应不是有效 JSON，请检查实例地址。") from None
+    # A misconfigured endpoint may echo request headers in otherwise valid JSON.
+    encoded = json.dumps(data, ensure_ascii=False)
+    if token in encoded or value in encoded:
+        raise RuntimeError(f"{service} 返回了敏感信息，已停止显示。")
+    return data, next_page

@@ -218,7 +218,7 @@ def install(check):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="检查依赖，构建并安装 DevAssist。无需 Token。")
     parser.add_argument("--check", action="store_true", help="仅检查，不安装依赖、不构建、不注册")
-    parser.add_argument("--with-gitlab", action="store_true", help="同时准备查询 GitLab MR 所需的 glab")
+    parser.add_argument("--with-gitlab", action="store_true", help="额外安装可选的 glab，桌面账号查询 MR 无需它")
     args = parser.parse_args(argv)
     try:
         dependencies(args.check, args.with_gitlab)
@@ -233,12 +233,13 @@ def main(argv=None):
     print(f"插件 {PLUGIN}，在新对话中使用 ${NAME}:agent-start。")
     if sys.platform.startswith("linux") and not Path("/usr/bin/secret-tool").is_file():
         print("桌面凭据还需系统的 secret-tool 和 Secret Service。请先补齐这两项。")
-    if configured():
-        print("本机已有桌面账号配置，未联网验证。可直接在 Codex 桌面端新开对话。")
-        print("仅在需要更换 Token 或组织时，才需本人重新运行以下命令。")
-    else:
-        print("桌面端待配置。请本人在本机终端运行一次以下命令，按提示粘贴 Token。请勿发到聊天里。")
-    command = [sys.executable, str(ROOT / "scripts" / "configure_token.py")]
+    print("桌面账号状态（未联网验证）", "，".join(
+        label + ("已保存" if configured(key) else "待配置")
+        for key, label in (("yunxiao", "云效"), ("gitlab", "GitLab"), ("jenkins", "Jenkins"))))
+    print("首次配置或更换账号时，请本人在终端运行以下命令，按需选择服务。请勿把 Token 发到聊天里。")
+    home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex").expanduser()
+    bundle = home / "plugins" / "cache" / MARKET / NAME / version
+    command = [sys.executable, str(bundle / "scripts" / "configure_token.py")]
     if os.name == "nt":
         print("& " + " ".join("'" + part.replace("'", "''") + "'" for part in command))
     else:

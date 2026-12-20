@@ -6,12 +6,12 @@ import json
 import os
 import re
 import sys
-from urllib.error import HTTPError, URLError
 from urllib.parse import unquote, urlencode, urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from . import desktop_auth
 from .cli_io import redact, record_list
 from .gitlab_context import COMMIT_ID, gitlab_remote_project
+from .service_http import get_json
 
 
 BUILD_HISTORY_LIMIT = 50
@@ -23,7 +23,8 @@ JOB_ROUTE = re.compile(r"(?:/view/[^/]+)*((?:/job/[^/]+)+)\Z")
 
 def https_url(value, name):
     parts = urlsplit(value.strip() if isinstance(value, str) else "")
-    if (parts.scheme != "https" or not parts.hostname or parts.username is not None
+    if (not isinstance(value, str) or not value.isprintable() or "\\" in value or any(c.isspace() for c in value)
+            or parts.scheme != "https" or not parts.hostname or parts.username is not None
             or parts.password is not None or parts.query or parts.fragment):
         raise ValueError(f"{name}必须是直接的 Jenkins HTTPS 地址。")
     return parts
@@ -31,11 +32,6 @@ def https_url(value, name):
 
 def server(parts):
     return parts.hostname, parts.port or 443
-
-
-class DirectRequests(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
 
 
 def branch_name(ref):
@@ -76,16 +72,20 @@ class JenkinsClient:
     def __init__(self, root, user, token):
         self.root = https_url(root, "JENKINS_URL")
         self.server = server(self.root)
+        self.user = user
+        self._token = token
         self.authorization = "Basic " + base64.b64encode(f"{user}:{token}".encode()).decode("ascii")
-        self.opener = build_opener(DirectRequests())
 
     @classmethod
     def from_environment(cls):
+        if desktop_auth.configured("jenkins"):
+            account = desktop_auth.read_service("jenkins")
+            return cls(account["root"], account["user"], account["token"])
         root = os.environ.get("JENKINS_URL")
         user = os.environ.get("JENKINS_USER") or os.environ.get("JENKINS_USERNAME")
         token = os.environ.get("JENKINS_API_TOKEN") or os.environ.get("JENKINS_TOKEN")
         if not (root and user and token):
-            raise ValueError("请在当前执行环境中设置 JENKINS_URL、JENKINS_USER 和 JENKINS_API_TOKEN。")
+            raise ValueError("请在本机运行 configure_token.py --service jenkins，或提供原有 Jenkins 环境变量。")
         return cls(root, user, token)
 
     def job_url(self, value):
@@ -100,20 +100,18 @@ class JenkinsClient:
 
     def _read(self, page, tree):
         query = urlencode({"tree": tree})
-        request = Request(f"{page}/api/json?{query}", headers={"Accept": "application/json"})
-        request.add_unredirected_header("Authorization", self.authorization)
-        try:
-            with self.opener.open(request, timeout=10) as response:
-                payload = json.load(response)
-        except HTTPError as error:
-            raise RuntimeError(f"Jenkins REST API 返回 HTTP {error.code}，请核对 Job 链接和账号读取权限。") from error
-        except (URLError, OSError) as error:
-            raise RuntimeError("无法连接 Jenkins REST API，请核对实例地址、网络和 HTTPS 配置。") from error
-        except ValueError as error:
-            raise RuntimeError("Jenkins REST API 响应无法解析为 JSON。") from error
+        payload, _ = get_json(f"{page}/api/json?{query}", "Jenkins", "Authorization",
+                              self.authorization, self._token)
         if not isinstance(payload, dict):
             raise RuntimeError("Jenkins REST API 返回的 JSON 对象格式无效。")
         return payload
+
+    def verify_identity(self):
+        page = self.root.geturl().rstrip("/") + "/whoAmI"
+        data = self._read(page, "authenticated,anonymous,name")
+        if (data.get("authenticated") is not True or data.get("anonymous")
+                or data.get("name") != self.user):
+            raise RuntimeError("Jenkins 未确认本人身份，请检查用户 ID 和 API Token。")
 
     def build(self, job_url, number=None):
         if number is not None and (type(number) is not int or number < 1):

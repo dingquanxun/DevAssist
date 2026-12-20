@@ -5,7 +5,7 @@ import argparse
 import sys
 
 from yunxiao_core import (
-    agent_task, cli_io, commands, doctor, jenkins_build, list_sprint_items, merge_check, release, settings,
+    agent_task, cli_io, commands, doctor, gitlab_mr, jenkins_build, list_sprint_items, merge_check, release, settings,
     sprint_query, sprint_setup, workitem_context,
 )
 
@@ -18,6 +18,7 @@ COMMANDS = {
     "sprint-setup": (sprint_setup.main, "创建迭代或补登记应用分支"),
     "agent-start": (agent_task.main, "生成 Coding Agent 开工任务"),
     "merge-check": (merge_check.main, "预检功能分支合入迭代测试分支的基线和冲突"),
+    "gitlab-mr": (gitlab_mr.main, "只读查询 GitLab 合并请求、评审列表和差异"),
     "jenkins-build": (jenkins_build.main, "读取 Jenkins Job 的最新或指定构建"),
     "closeout": (commands.closeout_main, "跨迭代父项预检及收尾"),
     "effort": (commands.effort_main, "工时对账及本人补登"),

@@ -54,6 +54,8 @@ def _yunxiao(env):
 
 
 def _jenkins(env):
+    if configured("jenkins"):
+        return "desktop_configured_unverified"
     user = env.get("JENKINS_USER") or env.get("JENKINS_USERNAME")
     token = env.get("JENKINS_API_TOKEN") or env.get("JENKINS_TOKEN")
     if not token and (user or env.get("JENKINS_URL")):
@@ -67,7 +69,8 @@ def _services(env):
     return {
         "yunxiao": {"status": _yunxiao(env)},
         "jenkins": {"status": _jenkins(env)},
-        "gitlab": {"status": "unverified", "reason": "外部凭证无法离线推断"},
+        "gitlab": ({"status": "desktop_configured_unverified"} if configured("gitlab") else
+                   {"status": "unverified", "reason": "外部凭证无法离线推断"}),
     }
 
 

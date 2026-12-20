@@ -87,7 +87,7 @@ class InstallTests(unittest.TestCase):
         self.addCleanup(env.stop)
         self.source = {"name": install.MARKET, "marketplaceSource": {
             "sourceType": "local", "source": str(install.ROOT)}}
-        self.version = "0.11.0"
+        self.version = "0.12.0"
         self.plugin = {"pluginId": install.PLUGIN, "installed": True,
                        "enabled": True, "version": self.version}
         self.result = dict(self.plugin, installedPath="/actual")
@@ -123,6 +123,20 @@ class InstallTests(unittest.TestCase):
             for field in ("logo", "composerIcon"):
                 self.assertTrue(ui[field].startswith("./assets/"))
                 self.assertTrue((bundle / ui[field]).read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+
+    def test_standalone_configuration_is_in_the_verified_plugin(self):
+        from adapters.codex.build import assemble
+        from yunxiao_core.integrity import inspect_build, write_build_info
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = Path(tmp)
+            assemble(bundle)
+            write_build_info(install.ROOT, bundle)
+            script = bundle / "scripts/configure_token.py"
+            self.assertEqual(script.read_bytes(), (install.ROOT / "scripts/configure_token.py").read_bytes())
+            self.assertEqual(inspect_build(bundle)["status"], "valid")
+            script.write_text("changed", encoding="utf-8")
+            self.assertEqual(inspect_build(bundle)["status"], "modified")
 
     def test_first_use_builds_registers_and_verifies_actual_path(self):
         with patch.object(install, "plugin", side_effect=[

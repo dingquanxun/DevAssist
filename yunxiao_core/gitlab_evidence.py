@@ -68,7 +68,7 @@ def branch_history(project, branch, head, checkouts):
         except (OSError, ValueError, subprocess.TimeoutExpired):
             continue
 
-    if head.source == "glab" and COMMIT_ID.fullmatch(head.commit):
+    if head.source in ("glab", "gitlab_api") and COMMIT_ID.fullmatch(head.commit):
         try:
             commits = api_history(project, head.commit)
             if commits:

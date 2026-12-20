@@ -51,7 +51,7 @@ class DesktopAccountTest(unittest.TestCase):
 
     def test_configure_once_then_fresh_process_uses_it(self):
         output = io.StringIO()
-        with patch("sys.argv", ["configure_token.py"]), patch("sys.stdin.isatty", return_value=True), \
+        with patch("sys.argv", ["configure_token.py", "--service", "yunxiao"]), patch("sys.stdin.isatty", return_value=True), \
                 patch("shutil.which", return_value=self.exe), patch("getpass.getpass", return_value=self.account[auth.TOKEN]), \
                 patch("subprocess.run", side_effect=[subprocess.CompletedProcess([], 0, b'[{"id":"org-a"}]'),
                                                      subprocess.CompletedProcess([], 0, b'{"id":"self"}')]) as run, \
@@ -71,9 +71,10 @@ class DesktopAccountTest(unittest.TestCase):
 
     def test_invalid_token_cannot_replace_previous_account(self):
         auth.save(self.account, self.exe)
-        with patch("sys.argv", ["configure_token.py"]), patch("sys.stdin.isatty", return_value=True), \
+        with patch("sys.argv", ["configure_token.py", "--service", "yunxiao"]), patch("sys.stdin.isatty", return_value=True), \
                 patch("shutil.which", return_value=self.exe), patch("getpass.getpass", return_value="invalid"), \
                 patch("subprocess.run", side_effect=OSError()), contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(io.StringIO()), \
                 self.assertRaises(SystemExit) as error:
             configure_token.main()
         self.assertNotIn("invalid", str(error.exception))

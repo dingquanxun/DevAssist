@@ -6,7 +6,7 @@
 
 - 用 `aliyun plugin list` 检查 `aliyun-cli-devops`，用 `aliyun devops version` 验证。缺少云效命令时安装 `aliyun plugin install --names aliyun-cli-devops`。[阿里云 CLI 安装](https://help.aliyun.com/zh/cli/install-update-alibaba-cloud-cli)
 - 桌面端使用系统凭据库，直接调用共享 CLI 的工作流命令或 `devops` 子命令。先用 `doctor` 看配置状态，再用只读请求验证访问权限。桌面账号不要求当前对话的环境中有 Token。
-- 尚未配置时，提示本人在本机运行安装结果里的 `configure_token.py`。不要索取、打印或复制 Token。未配置桌面账号时仍支持原有云效环境变量。
+- 尚未配置时，提示本人在本机运行安装结果里的 `configure_token.py`，选 1 配置云效，也可按需选择 GitLab 和 Jenkins。不要索取、打印或复制 Token。未配置桌面账号时仍支持原有云效环境变量。
 
 ## 解析项目、人员和字段
 

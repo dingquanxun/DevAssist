@@ -1,4 +1,4 @@
-"""Access one user credential using OS services. Never use a file fallback."""
+"""Use a separate OS credential for each service, with no plaintext fallback."""
 import ctypes as ct
 import subprocess
 import sys
@@ -7,7 +7,7 @@ SERVICE = "com.github.dingquanxun.yunxiao-plugin"
 ACCOUNT = "codex-desktop"
 
 
-def _mac(action, data):
+def _mac(action, data, account):
     # Use SecItem so the secret never appears in a process argument or shell.
     sec = ct.CDLL("/System/Library/Frameworks/Security.framework/Security")
     cf = ct.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
@@ -42,7 +42,7 @@ def _mac(action, data):
     try:
         query = dictionary()
         put(query, "kSecClass", ptr.in_dll(sec, "kSecClassGenericPassword"))
-        for key, text in (("kSecAttrService", SERVICE), ("kSecAttrAccount", ACCOUNT)):
+        for key, text in (("kSecAttrService", SERVICE), ("kSecAttrAccount", account)):
             put(query, key, retain(cf.CFStringCreateWithCString(None, text.encode(), 0x08000100)))
         if action == "read":
             put(query, "kSecReturnData", ptr.in_dll(cf, "kCFBooleanTrue"))
@@ -70,7 +70,7 @@ def _mac(action, data):
             cf.CFRelease(item)
 
 
-def _windows(action, data):
+def _windows(action, data, account):
     from ctypes import wintypes as wt
 
     class Credential(ct.Structure):
@@ -81,7 +81,7 @@ def _windows(action, data):
                     ("Attributes", ct.c_void_p), ("TargetAlias", wt.LPWSTR), ("UserName", wt.LPWSTR)]
 
     api = ct.WinDLL("Advapi32", use_last_error=True)
-    target = SERVICE + "/" + ACCOUNT
+    target = SERVICE + "/" + account
     generic, local_machine = 1, 2
     if action == "read":
         result = ct.POINTER(Credential)()
@@ -101,22 +101,26 @@ def _windows(action, data):
         raise OSError("Could not clear credential")
 
 
-def _linux(action, data):
-    op = {"write": ["store", "--label=Yunxiao Codex"], "read": ["lookup"], "delete": ["clear"]}
+def _linux(action, data, account):
+    op = {"write": ["store", "--label=DevAssist " + account], "read": ["lookup"], "delete": ["clear"]}
     result = subprocess.run(
-        ["/usr/bin/secret-tool", *op[action], "service", SERVICE, "account", ACCOUNT],
+        ["/usr/bin/secret-tool", *op[action], "service", SERVICE, "account", account],
         input=data, capture_output=True, check=True, timeout=30)
     if action == "read":
         return result.stdout.rstrip(b"\n")
 
 
-def credential(action, data=b""):
+def credential(action, data=b"", *, service="yunxiao"):
+    if service not in ("yunxiao", "gitlab", "jenkins"):
+        raise ValueError("Invalid credential service")
+    # Keep the original account name so existing Yunxiao logins remain usable.
+    account = ACCOUNT if service == "yunxiao" else ACCOUNT + "-" + service
     if action not in ("read", "write", "delete"):
         raise ValueError("Invalid credential operation")
     backend = {"darwin": _mac, "win32": _windows, "linux": _linux}.get(sys.platform)
     if backend is None:
         raise RuntimeError("此系统暂不支持桌面凭据存储。")
     try:
-        return backend(action, data)
+        return backend(action, data, account)
     except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
         raise RuntimeError("无法访问系统凭据库。请检查是否解锁或授权，Linux 还需 secret-tool 和 Secret Service。") from None

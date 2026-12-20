@@ -17,6 +17,7 @@ from .identifiers import RESOURCE_ID
 from .jenkins_build import JenkinsClient
 from .list_sprint_items import sprint_items
 from .projex_cli import get_sprint, projex_web_root, related_records, sprint_pages, sprint_url
+from .settings import settings
 from .sprint_branches import select_branches
 
 
@@ -98,7 +99,8 @@ def jenkins_jobs(overrides):
         not app.strip() or not isinstance(job, str) or not job.strip() for app, job in configured.items()
     ):
         raise ValueError("JENKINS_JOBS 应为应用名到 Jenkins Job 链接的 JSON 对象。")
-    return {app.strip().casefold(): job for app, job in [*configured.items(), *overrides]}
+    return {app.strip().casefold(): job for app, job in
+            [*settings().jenkins_jobs.items(), *configured.items(), *overrides]}
 
 
 def jenkins_builds(targets, overrides, warnings):
@@ -111,7 +113,7 @@ def jenkins_builds(targets, overrides, warnings):
                 warnings.append("--jenkins-job 中的应用名没有匹配本次查询的迭代分支。")
             return []
         client = JenkinsClient.from_environment()
-    except ValueError as error:
+    except (ValueError, RuntimeError) as error:
         warnings.append(str(error))
         return []
 

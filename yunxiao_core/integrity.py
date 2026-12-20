@@ -75,6 +75,14 @@ def _collect_digest(base, manifest):
     if not (main_py.is_file() and core_dir.is_dir() and skills_dir.is_dir()):
         raise ValueError("插件目录结构不完整")
     files = [_guard(main_py, base), _guard(manifest, base)]
+    # Older bundles have no standalone desktop configuration entry point.
+    setup = base / "scripts"
+    if setup.exists() or setup.is_symlink():
+        _guard(setup, base)
+        for name in ("configure_token.py", "start_codex.py"):
+            config_file = setup / name
+            if config_file.exists() or config_file.is_symlink():
+                files.append(_guard(config_file, base))
     core_py = 0
     directories = [core_dir, skills_dir]
     # New bundles include the icon next to their manifest. Older bundles have no assets.

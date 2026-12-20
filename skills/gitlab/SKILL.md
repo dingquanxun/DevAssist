@@ -30,17 +30,16 @@ python3 ../../yunxiao_cli.py merge-check --checkout "$checkout" --project "$gitl
 
 ## 查询合并请求
 
-远程查询使用 `glab`。需要配置时，由用户在本地终端运行 `glab auth login --hostname "$gitlab_host"`，用 `glab auth status --hostname "$gitlab_host"` 检查连接。 [GitLab CLI 认证](https://docs.gitlab.com/cli/authentication/)
-
-给 `--repo` 传完整仓库 URL，例如 `https://gitlab.example.com/group/project`。从 `/-/merge_requests/<iid>` 形式的链接中分别提取仓库路径和 MR 的项目内编号。
+查 MR 详情、差异或待评审列表时，使用插件自带的只读命令。它优先使用本机已保存的 GitLab 账号。未配置时可沿用已登录的 `glab`。本人可在个人终端运行 [统一配置脚本](../../scripts/configure_token.py) 并选 2，或在命令后加 `--service gitlab`。给用户返回脚本的完整路径，不要向用户索取 Token，不要读取或打印凭据。
 
 ```bash
-glab mr list --repo "$repo_url" --reviewer @me
-glab mr view "$iid" --repo "$repo_url" --output json
-glab mr diff "$iid" --repo "$repo_url"
+python3 ../../yunxiao_cli.py gitlab-mr --url "$mr_url"
+python3 ../../yunxiao_cli.py gitlab-mr --url "$mr_url" --diff
+python3 ../../yunxiao_cli.py gitlab-mr --repo "$repo_url" --reviewer-me
+python3 ../../yunxiao_cli.py gitlab-mr --repo "$repo_url" --source-branch "$branch"
 ```
 
-根据任务执行所需命令。查看开放中的 MR 时可按本地分支用 `--source-branch` 筛选列表。回报标题、状态、分支和 GitLab 返回的 `web_url`。在本地 checkout 查询提交时，也可按云效工作项编号过滤提交信息。
+`--url` 使用完整的 HTTPS 合并请求链接，`--repo` 使用仓库 HTTPS 链接。按任务选择命令，回报标题、状态、分支和链接。大型 MR 的差异可能受 GitLab 返回上限影响。Git 推送、创建或合入 MR 仍须使用已有写入凭据，并且需要本次授权。
 
 ## 回填云效
 
