@@ -17,7 +17,7 @@
 3. **提测前**，把通过检查的功能分支合入本轮 `test` 分支并推送。从 `test` 部署到 UAT，核对提交、构建号和环境部署记录，再交给测试同事验收。
 4. **UAT 验收通过后**，从验收的那次提交拉出 `prod` 分支，从 `prod` 部署到生产。生产验证通过后，把 `prod` 合回主干（`main` 或 `master`）。
 
-DevAssist 通过本机的 `aliyun devops`、Git、`glab` 和 Jenkins 查询记录。合入、推送和部署要按项目的授权和发布流程执行。 [云效 CLI 文档](https://help.aliyun.com/zh/yunxiao/developer-reference/) · [GitLab CLI 文档](https://docs.gitlab.com/cli/)
+DevAssist 使用本机的 `aliyun devops` 和 Git，也能直接查询 GitLab 与 Jenkins 的只读接口。合入、推送和部署要按项目的授权和发布流程执行。 [云效 CLI 文档](https://help.aliyun.com/zh/yunxiao/developer-reference/) · [GitLab CLI 文档](https://docs.gitlab.com/cli/)
 
 [让 Codex 安装](#让-codex-安装) · [在 Codex 中使用](#在-codex-中使用) · [安装与连接](#安装与连接) · [从终端调用](#从终端调用) · [项目结构](#项目结构)
 
@@ -29,16 +29,34 @@ DevAssist 通过本机的 `aliyun devops`、Git、`glab` 和 Jenkins 查询记�
 https://github.com/dingquanxun/DevAssist
 请在 Codex 桌面端安装 DevAssist。已有本地副本时，先核对来源再更新。
 检查并补齐依赖，运行 python3 scripts/install.py，确认已启用。
-把首次配置命令发给我。云效 Token 我自己在本机填，别在对话里索取或显示。
+把统一配置命令发给我。Token 我自己在本机填，别在对话里索取或显示。
 ```
 
-装好后，只需在这台电脑上配置一次。
+装好后，在自己的终端执行 Codex 给出的 [`configure_token.py`](scripts/configure_token.py) 完整命令。配置脚本随插件安装，**不用下载练习包**。停止投屏后再输入令牌，输入不会回显。
 
-1. 点云效工作台右上角头像，进入「个人设置」→「个人访问令牌」，[新建 Token](https://help.aliyun.com/zh/yunxiao/developer-reference/obtain-personal-access-token/)。首次查询按需勾选读取本人信息、组织列表、项目、工作项和迭代的权限。
-2. 在自己的终端运行安装结果里的 [`configure_token.py`](scripts/configure_token.py) 完整命令。按提示粘贴 Token，输入会隐藏。中心版只有一个组织时自动选中，有多个时选一次。Region 版先按[连接云效](#连接云效)提供实例 HTTPS 地址，核对地址后再继续。
-3. 看到「云效账号已保存」就可以关闭终端。以后直接打开 Codex 桌面端，在项目里新开对话，发 `$devassist:agent-start 帮我看 <子任务链接> 的验收标准和测试分支，只查询。`
+1. 脚本会显示 `1 云效`、`2 GitLab`、`3 Jenkins` 的保存状态。**直接回车只补齐未保存的账号**。只用其中几项可以输入序号，例如输入 `2 3` 只配 GitLab 和 Jenkins，原来的云效账号保持不变。
+2. 按提示分别填写[云效](#连接云效)、[GitLab](#连接企业-gitlab)、[Jenkins](#连接-jenkins) 的个人令牌。每项独立验证并保存。验证失败不会替换旧令牌，也不影响已成功的服务。
+3. 关掉终端，直接从桌面打开 Codex，在自己的项目里新开对话。用真实链接替换占位内容，试查一条已授权的记录。
 
-DevAssist 将验证过的账号保存在当前用户的系统凭据库。macOS 使用钥匙串，Windows 使用凭据管理器，Linux 需要桌面 Secret Service 和 `/usr/bin/secret-tool`。首次访问时系统可能要求授权。Token 过期、撤销或需要换组织时，重新运行同一条配置命令。给命令加 `--clear` 可删除本机保存的账号，云效端的撤销操作仍要在云效完成。
+```text
+$devassist:agent-start 只读查看〈子任务链接〉，这个任务怎么验收？合到哪个测试分支？
+$devassist:gitlab 只读查看〈MR 链接〉的源分支、目标分支和合入状态。
+$devassist:yunxiao-workflow 查〈Job 链接〉的最新构建，只给我构建号、结果和链接。
+```
+
+**换 Token 时只选要更新的那一项**。在 DevAssist 仓库或解压的正式安装包根目录可直接运行以下命令。也可把对应参数加在安装脚本输出的完整命令末尾。
+
+```bash
+python3 scripts/configure_token.py
+python3 scripts/configure_token.py --status
+python3 scripts/configure_token.py --service gitlab
+python3 scripts/configure_token.py --service jenkins
+python3 scripts/configure_token.py --service yunxiao
+```
+
+`--status` 只检查本机保存标记，不读令牌、不联网。给单项命令加 `--clear` 可移除该项登录。例如 `--service jenkins --clear` 只删除本机 Jenkins 账号。兼容旧用法，单用 `--clear` 只删除云效账号。撤销令牌要回各自的平台操作。
+
+三项账号分别保存在当前用户的系统凭据库。macOS 用钥匙串，Windows 用凭据管理器，Linux 需要桌面 Secret Service 和 `/usr/bin/secret-tool`。首次访问可能需要系统授权。换电脑或系统用户后需重新配置。
 
 **已经装过旧版的同事**可以沿用原来的本地目录。确认 `origin` 指向 `dingquanxun/yunxiao-plugin` 后，可以运行 `git remote set-url origin https://github.com/dingquanxun/DevAssist.git` 更新地址。拉取更新后，在原目录运行 `python3 scripts/install.py`。脚本先安装并验证 `devassist@devassist-local`，再移除同一目录的旧插件和旧市场注册。其他目录的插件源保持原样。
 
@@ -50,8 +68,8 @@ DevAssist 将验证过的账号保存在当前用户的系统凭据库。macOS �
 - 由 Codex 准备 Git 和 Python 3.9+。新安装可放在 `~/.local/share/DevAssist`。若之前装过 DevAssist 或原云效插件，先用 `codex plugin marketplace list --json` 核对原目录和仓库来源。需要更新时，仅对来源一致、工作区干净的默认分支执行 `git pull --ff-only`。不要覆盖另一个同名源。
 - 在仓库根目录执行 [`python3 scripts/install.py`](scripts/install.py)。脚本检查 Git 2.38+、Codex CLI、阿里云 CLI 和云效扩展，按需用本机已有的 Homebrew、npm 或 `aliyun plugin install` 补装。缺少适用的包管理器时，请 Codex 根据操作系统按[官方说明](#安装与连接)补齐缺项，确认 PATH 生效后重跑。Windows 有 Python 启动器时可用 `py -3 scripts/install.py`。
 - 从旧市场迁移时，如果 Python 3.9 或 3.10 提示缺少 TOML 解析器，改用 Python 3.11+ 或安装 `tomli` 再运行。若旧市场还有其他插件或自定义设置，脚本会保留原配置并提示核对。
-- 脚本构建插件、注册本地源，并核对启用状态、版本和实际安装内容。重复运行会跳过已通过的步骤。`--check` 只检查。`--with-gitlab` 额外准备查询 MR 的 `glab`。GitLab、Jenkins 的授权按需配置。
-- 安装和离线检查不会读取凭据库。请本人在本机运行配置命令，不在参数、聊天、仓库或 Codex 配置文件中填写 Token。账号信息与配置时的阿里云 CLI 路径一起保存在系统凭据库，插件只向对应云效 CLI 进程传入保存的 Token。更换 CLI 安装位置时也要重新配置。
+- 脚本构建插件、注册本地源，并核对启用状态、版本和实际安装内容。重复运行会跳过已通过的步骤。`--check` 只检查。`--with-gitlab` 可额外准备 `glab`，使用 GitLab 桌面账号查询 MR 时可以省略。
+- 安装和离线检查不会读取凭据库。请本人在本机运行配置命令，不在参数、聊天、仓库或 Codex 配置文件中填写 Token。云效账号与配置时的阿里云 CLI 路径一起保存。插件只向对应云效 CLI 进程传入云效 Token。更换 CLI 安装位置时也要重新配置。
 - 已保存的桌面账号优先。桌面账号不可读时请解锁凭据库或重新配置。未配置桌面账号时，仍可使用原有环境变量方式。安装和使用需在同一系统和用户下进行，WSL 与原生 Windows 凭据环境不同。
 - 用自己的链接试查一条工作项。账号验证成功后，具体项目的访问仍取决于个人权限。
 
@@ -155,7 +173,7 @@ codex plugin list --marketplace devassist-local
 }
 ```
 
-三个字段均可省略。GitLab 默认使用 `gitlab.com`。省略项目名称时，在请求中提供项目链接或名称。令牌通过本机凭据管理器或环境变量传入。
+三个字段均可省略。省略 `gitlabHost` 时优先使用桌面账号保存的主机，否则使用 `gitlab.com`。省略项目名称时，在请求中提供项目链接或名称。令牌通过本机凭据管理器或环境变量传入。
 
 ### 连接云效
 
@@ -166,7 +184,9 @@ aliyun plugin install --names aliyun-cli-devops
 aliyun devops version
 ```
 
-桌面端优先使用上面的[一次性配置](#让-codex-安装)。仅在直接使用阿里云 CLI、配置 Region 实例地址或沿用旧环境时，按下表准备对应的变量。中心版使用个人访问令牌和组织 ID，Region 版使用个人访问令牌和实例的 API 接入地址。 [云效 CLI 配置](https://help.aliyun.com/zh/yunxiao/developer-reference/)
+点云效工作台头像 → 个人设置 → 个人访问令牌 → [新建访问令牌](https://help.aliyun.com/zh/yunxiao/developer-reference/obtain-personal-access-token/)。按需勾选本人信息、组织列表、项目、工作项和迭代的读取权限。在[统一配置脚本](#让-codex-安装)里选 `1` 并粘贴 Token。中心版有多个组织时选一次，Region 版先核实实例接入地址。
+
+仅在直接使用阿里云 CLI、配置 Region 实例地址或沿用旧环境时，按下表准备对应的变量。中心版使用个人访问令牌和组织 ID，Region 版使用个人访问令牌和实例的 API 接入地址。 [云效 CLI 配置](https://help.aliyun.com/zh/yunxiao/developer-reference/)
 
 | 变量 | 用途 |
 | --- | --- |
@@ -182,64 +202,27 @@ python3 yunxiao_cli.py devops base-get-user-by-token
 
 ### 连接企业 GitLab
 
-检查本地分支和提交可以复用 Git 的仓库读权限。查远端合并请求（MR）的详情时，DevAssist 会调用 `glab`。只查云效时，`workitem` 可加 `--no-gitlab`，云效里已经登记的 MR 链接仍会保留。
-
-1. 让 Codex 在 DevAssist 仓库执行 `python3 scripts/install.py --with-gitlab`。把下面的 `gitlab.example.com` 换成团队配置中 `gitlabHost` 的域名。先运行 `glab auth status --hostname gitlab.example.com`。如果已经登录，直接验证一条 MR。
-2. **创建个人令牌**。在企业 GitLab 点头像 → Edit profile → Access → Personal access tokens → Generate token。需要选类型时选 Legacy token。填名称和到期日，按团队授权选权限。暂停投屏后生成并复制。[个人令牌入口](https://docs.gitlab.com/user/profile/personal_access_tokens/)
-3. **本人在本机终端登录**。在第一条命令的交互提示里选 Token 并粘贴，优先使用系统凭据库。登录结束后再执行第二条命令。不要把 Token 写进参数或 `config.json`，也不要用 `--show-token` 展示凭据。[登录方式](https://docs.gitlab.com/cli/auth/login/) · [检查登录状态](https://docs.gitlab.com/cli/auth/status/)
+1. 在企业 GitLab 点头像 → Edit profile → Access → Personal access tokens → Generate token。提示选择类型时选 Legacy token。填名称和到期日，按团队政策给查询令牌勾选 `read_api`。暂停投屏后生成并复制。[个人令牌入口](https://docs.gitlab.com/user/profile/personal_access_tokens/) · [权限说明](https://docs.gitlab.com/security/tokens/access_token_scopes/)
+2. 运行统一配置命令，选 `2`。输入域名，例如 `gitlab.example.com`。团队已设 `gitlabHost` 时先核对域名。确认后再粘贴个人令牌。脚本通过 HTTPS 调用 [GitLab 当前用户接口](https://docs.gitlab.com/api/users/)，验证通过后单独保存这对主机和令牌。
+3. 在 Codex 中请 `$devassist:gitlab` 只读核对一条 MR。也可以在仓库根目录运行以下命令。
 
 ```bash
-glab auth login --hostname gitlab.example.com
-glab auth status --hostname gitlab.example.com
+python3 yunxiao_cli.py gitlab-mr --url "$mr_url"
+python3 yunxiao_cli.py gitlab-mr --url "$mr_url" --diff
+python3 yunxiao_cli.py gitlab-mr --repo "$repo_url" --reviewer-me
 ```
 
-[GitLab CLI 的认证文档](https://docs.gitlab.com/cli/authentication/)列出了 `api` 和 `write_repository`，两项都含写权限。只获准查询时，先向管理员确认团队支持的授权方式。团队禁用了个人令牌时，可按公司规定使用浏览器登录。
-
-在 Codex 新开对话，发 `$devassist:gitlab 只读核对〈MR 链接〉的状态、源分支和目标分支。` 对照网页核对结果。如果登录成功却查不到，先检查域名和本人对该项目的访问权限。
+MR、分支和提交历史查询可直接使用桌面账号，无需额外安装 `glab`。未保存 GitLab 桌面账号时可继续使用既有的 [glab 登录](https://docs.gitlab.com/cli/auth/login/)。本机 Git 的拉取、推送、合入预检，以及创建或合并 MR 继续按原有仓库凭据和写入授权处理。只查云效可给 `workitem` 加 `--no-gitlab`。
 
 ### 连接 Jenkins
 
-先在浏览器里打开一个能看到构建记录的 Job。点右上角用户名 → Security → API Token → Add new Token，填 `DevAssist`，点 Generate。暂停投屏后复制并保存令牌。也可以在实例根地址后加 `/me/security` 进入个人设置。旧版入口可能叫 Configure。API Token 沿用本人账号权限，查询记录无需触发构建。[个人 API Token](https://www.jenkins.io/doc/book/system-administration/authenticating-scripted-clients/) · [Jenkins 读取权限](https://www.jenkins.io/doc/book/security/access-control/permissions/)
+1. 先在浏览器确认自己能看目标 Job。点右上角用户名 → Security → API Token → Add new Token，填写名称后点 Generate。也可在实例根地址后加 `/me/security`，旧版入口可能叫 Configure。[获取个人 API Token](https://www.jenkins.io/doc/book/system-administration/authenticating-scripted-clients/)
+2. 运行统一配置命令，选 `3`。按提示填实例 HTTPS 根地址、本人用户 ID 和 API Token。假如 Job 地址为 `https://ci.example.com/jenkins/job/web/`，根地址就是 `https://ci.example.com/jenkins`。脚本会通过 [WhoAmI](https://javadoc.jenkins.io/hudson/security/WhoAmI.html) 确认账号，未通过就不更新。
+3. 从桌面打开 Codex，提供同一实例里的 Job 链接，请它只读核对最新构建。单项构建和迭代构建匹配都使用已保存的账号，结果仍取决于本人对该 Job 的读取权限。
 
-**DevAssist 从执行查询的进程读取以下变量**。`configure_token.py` 只保存云效账号。团队有凭据管理工具时，请让它在运行查询时提供前三项。不要把 Token 填进 Git 仓库、聊天、团队配置或命令行参数。
+如果希望按迭代中的应用名匹配构建，可以在已有的团队 `config.json` 里增加 `jenkinsJobs` 字段。只放不含密钥的 Job 链接，保留已有字段。例如 `"jenkinsJobs": {"Web":"https://ci.example.com/jenkins/job/web/"}`。也可以在请求里直接给出链接。`sprint-query detail` 的 `--jenkins-job 应用名 Job链接` 优先于环境变量 `JENKINS_JOBS`，后者优先于团队配置。多分支流水线可填写父 Job 链接。
 
-| 变量 | 填写内容 |
-| --- | --- |
-| `JENKINS_URL` | 实例 HTTPS 根地址，保留路径前缀，例如 `https://ci.example.com/jenkins`。 |
-| `JENKINS_USER` | 本人的 Jenkins 用户 ID。 |
-| `JENKINS_API_TOKEN` | 刚生成的个人 API Token。 |
-| `JENKINS_JOBS` | 可选。将迭代应用名对应到 Job 页面，例如 `{"Web":"https://ci.example.com/jenkins/job/web/"}`。 |
-
-**临时验证**。在仓库根目录，用本机的 Bash 或 Zsh 一次复制运行下方整段。按提示填写地址、用户 ID、Job 页面链接和 Token。将返回的 `number`、`result`、`url` 与网页核对。这次查询结束，临时变量就失效。已经打开的桌面应用不会继承这次输入。
-
-```bash
-(
-  set +x
-  printf 'Jenkins HTTPS 根地址  '
-  read -r JENKINS_URL || exit 1
-  printf 'Jenkins 用户 ID  '
-  read -r JENKINS_USER || exit 1
-  printf '同一实例的 Job 页面链接  '
-  read -r job_url || exit 1
-  printf '个人 API Token（隐藏输入）  '
-  read -rs JENKINS_API_TOKEN || exit 1
-  printf '\n'
-  export JENKINS_URL JENKINS_USER JENKINS_API_TOKEN
-  python3 yunxiao_cli.py jenkins-build --job-url "$job_url"
-)
-```
-
-**在 Mac 上关掉终端后查询**。可以使用[练习包里的钥匙串示例](docs/workshop/jenkins_macos.py)。这个示例只读取指定 Job 的最新构建。它不会给其他命令设置全局变量，也不会修改云效或 GitLab 的账号。
-
-1. 打开「钥匙串访问」，选择「登录」钥匙串，按 ⌘N 创建密码项目。[Apple 快捷键说明](https://support.apple.com/guide/keychain-access/kyca699a9058/mac)
-2. 项目名称填 `DevAssist Jenkins https://ci.example.com`。保留前两个词和空格，把网址换成自己的完整实例根地址，末尾不加斜杠。账户填用户 ID，密码填个人 API Token，点「添加」。
-3. 在 Codex 桌面端打开解压后的练习包，发 `用 jenkins_macos.py 查〈根地址〉下的〈Job 链接〉，用户 ID 填〈ID〉。只给我构建号、结果和链接。` 首次访问时核对系统授权提示。也可以在仓库根目录运行下面的命令，替换三个示例值。
-
-```bash
-python3 -I docs/workshop/jenkins_macos.py "https://ci.example.com" "lin" "https://ci.example.com/job/web/"
-```
-
-迭代自动匹配多个 Job 时，需要为 `sprint-query detail` 提供上述环境变量。普通流水线填 Job 链接，多分支流水线可填父 Job 链接，插件按登记的分支选出子 Job。临时覆盖某项映射用 `--jenkins-job 应用名 Job链接`。对照构建记录后，还要核对实际部署和验收记录。
+没有保存 Jenkins 桌面账号时，继续支持 `JENKINS_URL`、`JENKINS_USER`、`JENKINS_API_TOKEN`。此前只在某个终端或旧练习示例里配置过的同事，改用桌面账号时请本人重新输入一次。插件不会自动导入其他工具的令牌。
 
 ## 从终端调用
 

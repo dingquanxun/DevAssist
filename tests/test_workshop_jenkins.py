@@ -15,8 +15,13 @@ class WorkshopMaterialsTests(unittest.TestCase):
     def test_team_downloads_include_setup_and_verification_for_each_service(self):
         docs = Path(demo.__file__).resolve().parent
         with ZipFile(docs / "DevAssist-workshop.zip") as kit:
-            helper = kit.read("DevAssist-workshop/jenkins_macos.py")
-            self.assertEqual(helper, (docs / "jenkins_macos.py").read_bytes())
+            prefix = "DevAssist-workshop/"
+            plugin = prefix + "plugins/devassist/"
+            setup = "scripts/configure_token.py"
+            self.assertEqual(kit.read(prefix + setup), (docs.parents[1] / setup).read_bytes())
+            self.assertEqual(kit.read(plugin + setup), kit.read(prefix + setup))
+            self.assertEqual(kit.read(plugin + "plugin.json"),
+                             (docs.parents[1] / "adapters/codex/plugin.json").read_bytes())
             guide = kit.read("DevAssist-workshop/开始使用.html").decode("utf-8")
         with ZipFile(docs / "DevAssist.pptx") as deck:
             slides = "\n".join("".join(ET.fromstring(deck.read(name)).itertext())
@@ -25,11 +30,12 @@ class WorkshopMaterialsTests(unittest.TestCase):
         for label, text in [("slides", slides), ("guide", guide),
                             ("README", (docs.parents[1] / "README.md").read_text(encoding="utf-8"))]:
             with self.subTest(label=label):
-                for term in ("configure_token.py", "Personal access tokens", "glab auth login",
-                             "glab auth status", "Add new Token", "JENKINS_URL", "JENKINS_USER",
-                             "JENKINS_API_TOKEN", "jenkins_macos.py", "$devassist:agent-start"):
+                for term in ("configure_token.py", "Personal access tokens", "read_api", "2 3",
+                             "Add new Token", "$devassist:gitlab", "$devassist:yunxiao-workflow",
+                             "$devassist:agent-start"):
                     self.assertTrue(term in text, f"{label} is missing {term}")
-                self.assertFalse("$yunxiao:" in text)
+                for old in ("$yunxiao:", "jenkins_macos.py", "write_repository", "glab auth login"):
+                    self.assertFalse(old in text, f"{label} still refers to {old}")
 
 
 class JenkinsWorkshopTests(unittest.TestCase):
