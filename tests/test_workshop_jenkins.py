@@ -27,15 +27,39 @@ class WorkshopMaterialsTests(unittest.TestCase):
             slides = "\n".join("".join(ET.fromstring(deck.read(name)).itertext())
                                for name in deck.namelist()
                                if name.startswith("ppt/slides/slide") and name.endswith(".xml"))
-        for label, text in [("slides", slides), ("guide", guide),
+            notes = "".join(ET.fromstring(deck.read("ppt/notesSlides/notesSlide3.xml")).itertext())
+        self.assertNotIn("$devassist:", slides)
+        self.assertIn("提测需要测试分支的写权限", slides)
+        self.assertNotIn("提个 MR，先别合入", slides)
+        for label, text in [("installation notes", notes), ("guide", guide),
                             ("README", (docs.parents[1] / "README.md").read_text(encoding="utf-8"))]:
             with self.subTest(label=label):
                 for term in ("configure_token.py", "Personal access tokens", "read_api", "2 3",
+                             "--gitlab-host", "--check-ssh", "--checkout", "ssh-keygen", ".pub",
+                             "提测需要测试分支的写权限", "Allowed to push and merge",
+                             "HTTPS", "write_repository", "本机 Git",
                              "Add new Token", "$devassist:gitlab", "$devassist:yunxiao-workflow",
                              "$devassist:agent-start"):
                     self.assertTrue(term in text, f"{label} is missing {term}")
-                for old in ("$yunxiao:", "jenkins_macos.py", "write_repository", "glab auth login"):
+                self.assertRegex(text, r"(?<![A-Za-z_])api(?![A-Za-z_])")
+                for old in ("$yunxiao:", "jenkins_macos.py", "glab auth login"):
                     self.assertFalse(old in text, f"{label} still refers to {old}")
+
+    def test_installation_video_is_embedded_in_the_slide(self):
+        with ZipFile(Path(demo.__file__).with_name("DevAssist.pptx")) as deck:
+            slide = ET.fromstring(deck.read("ppt/slides/slide3.xml"))
+            rels = ET.fromstring(deck.read("ppt/slides/_rels/slide3.xml.rels"))
+            targets = {rel.get("Id"): rel.get("Target") for rel in rels
+                       if rel.get("TargetMode") != "External"}
+            rel_ns = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+            link = slide.find(".//{*}videoFile").attrib[rel_ns + "link"]
+            embedded = slide.find(".//{*}media").attrib[rel_ns + "embed"]
+            self.assertEqual(targets[link], targets[embedded])
+            self.assertIsNotNone(slide.find(".//{*}timing//{*}video"))
+            media = targets[embedded]
+            self.assertTrue(media.startswith("../media/") and media.endswith(".mp4"))
+            with deck.open("ppt/" + media[3:]) as video:
+                self.assertEqual(video.read(8)[4:], b"ftyp")
 
 
 class JenkinsWorkshopTests(unittest.TestCase):

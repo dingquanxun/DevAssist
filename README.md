@@ -8,22 +8,22 @@
 
 [下载分享 PPT](docs/workshop/DevAssist.pptx?raw=1) · [下载团队练习包](docs/workshop/DevAssist-workshop.zip?raw=1) · [让 Codex 安装](#让-codex-安装)
 
-练习包解压后打开 `开始使用.html`，可以复制安装提示词，也可以跟着 DEV-27 练一次提测和发布。离线演练只需要 Python 3.9+ 和 Git 2.38+，不需要 Token。运行 `python3 demo.py --step` 时，脚本在临时仓库里操作，UAT 和生产部署使用模拟记录。
+练习包解压后打开 `开始使用.html`，可以复制安装提示词，也可以跟着 DEV-27「判断能否合入」练一次提测和发布。离线演练只需要 Python 3.9+ 和 Git 2.38+，不需要 Token。运行 `python3 demo.py --step` 时，脚本在临时仓库里操作，UAT 和生产部署使用模拟记录。
 
 ## 一条需求怎么走到上线
 
 1. **需求评审通过后**，创建技术需求并关联原业务需求。拆成可验收的工作项，排进迭代，登记各应用的测试分支。
 2. 在对应仓库的 `feat` 分支上**开发和自测**，补上回归测试。合入前检查功能分支和迭代测试分支是否落后于主干，有没有冲突或多带的提交。
-3. **提测前**，把通过检查的功能分支合入本轮 `test` 分支并推送。从 `test` 部署到 UAT，核对提交、构建号和环境部署记录，再交给测试同事验收。
-4. **UAT 验收通过后**，从验收的那次提交拉出 `prod` 分支，从 `prod` 部署到生产。生产验证通过后，把 `prod` 合回主干（`main` 或 `master`）。
+3. **提测前**，用本机 Git 将通过检查的功能分支合入本轮 `test` 并推送。提测需要目标测试分支的写权限，无需 MR。从 `test` 部署到 UAT，核对提交、构建号和部署记录，再交给测试同事验收。
+4. **UAT 验收通过后**，从验收的那次提交拉出 `prod` 分支，从 `prod` 部署到生产。生产部署和线上验收都确认后，从 `prod` 向主干（`master` 或 `main`）发起 GitLab MR，团队评审后合入。
 
-DevAssist 使用本机的 `aliyun devops` 和 Git，也能直接查询 GitLab 与 Jenkins 的只读接口。合入、推送和部署要按项目的授权和发布流程执行。 [云效 CLI 文档](https://help.aliyun.com/zh/yunxiao/developer-reference/) · [GitLab CLI 文档](https://docs.gitlab.com/cli/)
+DevAssist 使用本机的 `aliyun devops` 和 Git，能查询 GitLab 和 Jenkins，也能按授权发起生产分支 MR。合入、推送和部署按项目的授权和发布流程执行。 [云效 CLI 文档](https://help.aliyun.com/zh/yunxiao/developer-reference/) · [GitLab CLI 文档](https://docs.gitlab.com/cli/)
 
 [让 Codex 安装](#让-codex-安装) · [在 Codex 中使用](#在-codex-中使用) · [安装与连接](#安装与连接) · [从终端调用](#从终端调用) · [项目结构](#项目结构)
 
 ## 让 Codex 安装
 
-把这段话复制到本地 Codex 对话里。
+打开 Codex 桌面端，新建一个本地对话。把下面四行一起复制过去。安装时不用提供 Token，也不用先下载业务仓库。
 
 ```text
 https://github.com/dingquanxun/DevAssist
@@ -32,16 +32,42 @@ https://github.com/dingquanxun/DevAssist
 把统一配置命令发给我。Token 我自己在本机填，别在对话里索取或显示。
 ```
 
-装好后，在自己的终端执行 Codex 给出的 [`configure_token.py`](scripts/configure_token.py) 完整命令。配置脚本随插件安装，**不用下载练习包**。停止投屏后再输入令牌，输入不会回显。
+看到 `devassist@devassist-local` 已启用，先留着 Codex 返回的配置命令。遇到授权提示时，先核对来源和要执行的命令。
+
+### 已经能推代码，还要重新配 Git 吗？
+
+原来用 SSH 或 HTTPS 都可以继续用。安装脚本不会替你生成密钥、修改 Git 配置或试推代码。用 HTTPS 的同事可以跳过 SSH 检查。
+
+想检查 SSH，在同一个对话里按需选一句。把示例域名或目录换成自己的。
+
+- **还没有仓库**　「公司的 GitLab 是 `git.example.com`，帮我检查它能不能认出我的 SSH 身份，不要改配置。」
+- **已经保存企业域名**　「用 DevAssist 保存的 GitLab 域名检查 SSH 身份，不要推代码。」
+- **手头已有项目**　「检查 `~/projects/orders` 里的提交身份和远端读取权限，不要推代码。」
+
+身份验证通过，只说明 GitLab 认识你。指定项目目录才能检查这个仓库能否读取。能否推送还取决于项目和分支权限。第一次连接或没有密钥时，按[企业 GitLab 连接步骤](#连接企业-gitlab)操作。
+
+### 提测需要测试分支的写权限
+
+提测时，先把 `feat` 合到本地的本轮 `test`，再把合入提交推到远端 `test`。**能推自己的功能分支，并不能证明能推测试分支**。安装时的身份和读取检查不会试推。预检结果为 `ready` 也不代表已拿到推送权限。
+
+- **用 SSH 推送**时沿用现有密钥。确认对应的 GitLab 账号有项目写权限。如果本轮 `test` 受保护，请管理员核对该分支的 [Allowed to push and merge](https://docs.gitlab.com/user/project/repository/branches/protected/)。仅允许合并 MR 的权限不够。
+- **用 HTTPS 推送**时沿用本机 Git 凭据。如果用传统个人令牌做 Git 认证，推送需要能写仓库的权限，例如 [`write_repository`](https://docs.gitlab.com/security/tokens/access_token_scopes/)。分支保护规则同样生效。
+- **DevAssist 查询 MR** 使用的 `read_api` 不能用于推送代码。生产发布和验收通过后，如需用插件发起 MR，传统令牌才需要 `api`。给 API 令牌增加权限不会解除分支保护。
+
+推送失败时先核对账号、远端分支和保护规则。不要强推。推送成功后回读远端合入提交号，再核对 UAT 构建和部署记录。
+
+### 在本机配置一次账号
+
+暂停屏幕共享，打开自己的终端，粘贴 Codex 给出的 [`configure_token.py`](scripts/configure_token.py) **完整命令**。每个人的安装路径可能不同。配置脚本随插件安装，日常使用无需练习包。输入令牌时屏幕不会显示字符。
 
 1. 脚本会显示 `1 云效`、`2 GitLab`、`3 Jenkins` 的保存状态。**直接回车只补齐未保存的账号**。只用其中几项可以输入序号，例如输入 `2 3` 只配 GitLab 和 Jenkins，原来的云效账号保持不变。
 2. 按提示分别填写[云效](#连接云效)、[GitLab](#连接企业-gitlab)、[Jenkins](#连接-jenkins) 的个人令牌。每项独立验证并保存。验证失败不会替换旧令牌，也不影响已成功的服务。
 3. 关掉终端，直接从桌面打开 Codex，在自己的项目里新开对话。用真实链接替换占位内容，试查一条已授权的记录。
 
 ```text
-$devassist:agent-start 只读查看〈子任务链接〉，这个任务怎么验收？合到哪个测试分支？
-$devassist:gitlab 只读查看〈MR 链接〉的源分支、目标分支和合入状态。
-$devassist:yunxiao-workflow 查〈Job 链接〉的最新构建，只给我构建号、结果和链接。
+只读查看〈子任务链接〉，这个任务怎么验收？合到哪个测试分支？
+帮我查一下〈MR 链接〉从哪个分支合到哪里，现在合进去了吗？
+只读查看〈Jenkins 任务链接〉，最近一次构建成功了吗？给我构建号和链接。
 ```
 
 **换 Token 时只选要更新的那一项**。在 DevAssist 仓库或解压的正式安装包根目录可直接运行以下命令。也可把对应参数加在安装脚本输出的完整命令末尾。
@@ -60,7 +86,7 @@ python3 scripts/configure_token.py --service yunxiao
 
 **已经装过旧版的同事**可以沿用原来的本地目录。确认 `origin` 指向 `dingquanxun/yunxiao-plugin` 后，可以运行 `git remote set-url origin https://github.com/dingquanxun/DevAssist.git` 更新地址。拉取更新后，在原目录运行 `python3 scripts/install.py`。脚本先安装并验证 `devassist@devassist-local`，再移除同一目录的旧插件和旧市场注册。其他目录的插件源保持原样。
 
-在 Codex 新开对话，用 `$devassist:agent-start` 试查一条工作项。以前保存的提示词只需要把冒号前的技能前缀换成 `$devassist`，冒号后的技能名不变。已保存的有效 Token、组织、团队配置和环境变量继续使用。
+在 Codex 新开对话，粘贴工作项链接就可以试查。以前保存的提示词只需要把冒号前的技能前缀换成 `$devassist`，冒号后的技能名不变。已保存的有效 Token、组织、团队配置和环境变量继续使用。
 
 <details>
 <summary>安装脚本的行为、依赖和排查方法</summary>
@@ -145,6 +171,15 @@ $devassist:yunxiao-workflow 核对 <迭代链接> 里 API 的 test 分支，给�
 
 ## 安装与连接
 
+### 依赖与安装顺序
+
+日常安装直接用[给 Codex 的四行提示词](#让-codex-安装)。如果要手动排查，按下面的顺序核对。
+
+1. **安装插件**。准备 Git 2.38+ 和 Python 3.9+，运行 `python3 scripts/install.py`。脚本检查 Codex CLI、阿里云 CLI 和云效扩展，按需补装。插件显示已启用后，再单独验证要用的服务。
+2. **检查 Git**。提测需要对目标测试分支的推送权限。本机提交要有 Git 姓名和邮箱。拉取、推送继续用已有 SSH 或 HTTPS 凭据。只查企业域名无需克隆项目，检查具体仓库时再给本地目录。
+3. **配置服务**。在自己的终端运行一次 `configure_token.py`。云效用个人访问令牌，GitLab 用企业域名和个人令牌，Jenkins 用实例根地址、用户 ID 和个人 API Token。用桌面账号查 GitLab 不要求安装 `glab`。团队默认值可放在本地 JSON，用 `YUNXIAO_CONFIG_PATH` 指定位置。
+4. **在桌面端验证**。关掉终端，在 Codex 新开对话，用自己有权访问的链接做一次只读查询。若失败，请它分别报告「依赖缺失」「账号未配置」或「项目权限不足」，只显示检查结果，别打印环境变量或凭据。
+
 ### 构建并安装插件
 
 在项目根目录执行以下命令。构建需要 Python 3.9 或以上版本，命令行安装使用 Codex CLI。
@@ -202,9 +237,32 @@ python3 yunxiao_cli.py devops base-get-user-by-token
 
 ### 连接企业 GitLab
 
-1. 在企业 GitLab 点头像 → Edit profile → Access → Personal access tokens → Generate token。提示选择类型时选 Legacy token。填名称和到期日，按团队政策给查询令牌勾选 `read_api`。暂停投屏后生成并复制。[个人令牌入口](https://docs.gitlab.com/user/profile/personal_access_tokens/) · [权限说明](https://docs.gitlab.com/security/tokens/access_token_scopes/)
+在 DevAssist 源码或配套安装包的根目录运行。下列命令**任选一条**，先把示例域名或目录换成实际值。加 `--check` 只复检，不安装或更新。安装时顺便检查可去掉 `--check`。
+
+```bash
+# 已有团队配置 gitlabHost 或已保存桌面账号，检查 SSH 身份
+python3 scripts/install.py --check --check-ssh
+# 还没有本地仓库，临时指定企业 GitLab 域名
+python3 scripts/install.py --check --gitlab-host git.example.com
+# 有本地仓库，检查 Git 提交身份，并尝试读取 origin
+python3 scripts/install.py --check --checkout "$HOME/projects/orders"
+```
+
+前两条只验证 SSH 身份。指定域名不会保存它，也不会扫描其他仓库。第三条适用于 SSH 和 HTTPS，只读访问指定项目。三条都不试推。普通安装完成后，Git 检查失败可以稍后处理。用 `--check` 复检失败会返回非零状态。如果脚本的 `--help` 里没有这些选项，请使用带有相应参数的 DevAssist 源码或团队练习包。
+
+**SSH 没连上时怎么处理**
+
+1. 核对公司网络、VPN 和主机名。首次连接先向管理员核对主机指纹，再在个人终端执行 `ssh -T git@git.example.com`。仅在指纹一致时确认，指纹变化时先停下核实。
+2. 已有密钥时，检查 SSH 代理和 GitLab 账号下登记的公钥。确认没有可用密钥再运行 `ssh-keygen -t ed25519 -C "工作邮箱"`，设置口令，选择未占用的文件名。不要覆盖现有文件。
+3. 进入 GitLab 头像 → Edit profile → Access → SSH keys → Add new key。只粘贴以 `.pub` 结尾的**公钥文件内容**，私钥留在本机。保存后重新检查。[GitLab SSH 指南](https://docs.gitlab.com/user/ssh/)
+
+平时用 HTTPS 的同事直接沿用 Git 凭据管理器。装好后也可以在业务项目里对 Codex 说「检查我能不能读当前仓库，不要推送」。
+
+**GitLab API** 用于查 MR 和生产发布后的评审。查询用 `read_api`。需要通过 DevAssist 发起 MR 的同事，按照团队政策为传统个人令牌选择 `api` 并确保本人有项目权限。脚本只验证身份，不会自动给现有令牌增加权限。
+
+1. 在企业 GitLab 点头像 → Edit profile → Access → Personal access tokens → Generate token。提示选择类型时选 Legacy token。填名称和到期日，按上面的用途选权限。暂停投屏后生成并复制。[个人令牌入口](https://docs.gitlab.com/user/profile/personal_access_tokens/) · [权限说明](https://docs.gitlab.com/security/tokens/access_token_scopes/)
 2. 运行统一配置命令，选 `2`。输入域名，例如 `gitlab.example.com`。团队已设 `gitlabHost` 时先核对域名。确认后再粘贴个人令牌。脚本通过 HTTPS 调用 [GitLab 当前用户接口](https://docs.gitlab.com/api/users/)，验证通过后单独保存这对主机和令牌。
-3. 在 Codex 中请 `$devassist:gitlab` 只读核对一条 MR。也可以在仓库根目录运行以下命令。
+3. 在 Codex 中粘贴 MR 链接，请它只读核对源分支、目标分支和状态。也可以在仓库根目录运行以下命令。
 
 ```bash
 python3 yunxiao_cli.py gitlab-mr --url "$mr_url"
@@ -212,7 +270,7 @@ python3 yunxiao_cli.py gitlab-mr --url "$mr_url" --diff
 python3 yunxiao_cli.py gitlab-mr --repo "$repo_url" --reviewer-me
 ```
 
-MR、分支和提交历史查询可直接使用桌面账号，无需额外安装 `glab`。未保存 GitLab 桌面账号时可继续使用既有的 [glab 登录](https://docs.gitlab.com/cli/auth/login/)。本机 Git 的拉取、推送、合入预检，以及创建或合并 MR 继续按原有仓库凭据和写入授权处理。只查云效可给 `workitem` 加 `--no-gitlab`。
+MR、分支和提交历史查询可直接使用桌面账号，无需额外安装 `glab`。未保存 GitLab 桌面账号时可继续使用既有的 [glab 登录](https://docs.gitlab.com/cli/auth/login/)。已保存的桌面账号权限不足时不会自动切换账号。只查云效可给 `workitem` 加 `--no-gitlab`。
 
 ### 连接 Jenkins
 
@@ -293,6 +351,35 @@ python3 yunxiao_cli.py agent-start "$workitem_number" --allow merge --app API \
 - `heads` 记录三个远端 SHA，`behindMain`、`missingMain` 分别给出相对最新主干的落后数、缺少的提交与涉及文件。`incoming` 列出目标尚未包含的功能分支提交，`extraMain` 是其中来自主干的部分。`merge` 给出模拟结果树和变更文件，或冲突文件。两边都落后时，`baselineMerge` 另列同步基线到测试分支的模拟结果。
 - 计数基于 Git 提交祖先关系。默认每组至多列出 50 条提交和 200 个文件，超出会标记截断。待合入变更或模拟结果的文件清单未列全时，用 `merge-check --full` 查看完整差异。派工也支持 `--full`，仍以摘要展示。完整模式保留基线和冲突检查。
 - 其他主干用 `--main 分支名`。仅在迭代有明确基线约定时，才给 `merge-check` 传 `--baseline 完整SHA`，或给 `agent-start` 传 `--baseline API 完整SHA`。该提交须在远端主干历史上。`behindBaseline` 以约定提交为准，分支已包含超出约定范围的主干提交时，`beyondBaseline` 提示复核。
+
+### 推送功能分支和合入测试分支
+
+可以直接对 Codex 说「把 DEV-27「判断能否合入」的改动提交并推到功能分支。核对迭代登记和自测结果，预检通过后合入并推送本轮测试分支」。只要求提交时，Codex 只用本机 Git 提交本次改动，保留其他文件。下面是对应的交付命令。主干按实际仓库指定，所有 SHA 均使用完整值。
+
+写入前按迭代登记核实应用、项目和分支。当前测试目标支持 `test`、`test-20261217`、`test/iteration-1` 等命名，生产来源支持 `prod`、`production`、`release` 及其分隔符或数字后缀。推送前会核对 `origin` 的有效读取和推送地址是否唯一且一致。
+
+```bash
+python3 yunxiao_cli.py git-deliver --checkout "$checkout" --project group/api \
+  --feature "$feature" --test "$test_branch" --main "$main" --push-feature "$feature_sha"
+python3 yunxiao_cli.py merge-check --checkout "$checkout" --project group/api \
+  --feature "$feature" --test "$test_branch" --main "$main"
+python3 yunxiao_cli.py git-deliver --checkout "$checkout" --project group/api \
+  --feature "$feature" --test "$test_branch" --main "$main" \
+  --merge-test "$feature_sha" "$test_sha" "$main_sha"
+```
+
+`git-deliver` 不带写入选项时只预检。推送功能分支时核对当前分支和提交。只有预检为 `ready`、测试证据和授权都已核对时才进行最后一步，沿用相同的 `--baseline` 和 `--full` 选项。工具在临时工作区合并，核对父提交和预检结果树，推送后回读远端。碰到冲突、分支变化、钩子拒绝或权限问题时停止，先核对远端状态。
+
+### 生产验收后合回主干
+
+使用与 `release` 相同的证据文件，按应用分别核对。生产环境填写 `production`、`prod`、`生产` 或 `生产环境`。最新生产记录须为成功构建、部署成功、已验收，且完整提交号与生产分支头一致。只有构建成功或 UAT 验收记录时不能发起 MR。
+
+```bash
+python3 yunxiao_cli.py release-mr --checkout "$checkout" --project group/api \
+  --production "$prod_branch" --main "$main" --evidence "$evidence_json"
+```
+
+预览结果为 `ready` 且已获授权时，再给同一条命令加 `--apply "$source_sha" "$target_sha"`，使用结果中的 `sourceSha` 和 `targetSha`。已有同项目同分支的 MR 时复用链接，主干已包含该提交时返回 `already_merged`。新 MR 默认为草稿，团队在 GitLab 评审和合入。DevAssist 不代批、不自动合并、不直推主干。
 
 ### 收尾和发布核对
 
