@@ -1,13 +1,23 @@
-"""Read GitLab v4 resources with the desktop token bound to one HTTPS host."""
-from urllib.parse import parse_qsl, urlencode, urlsplit
+"""Call GitLab v4 with the desktop token bound to one HTTPS host."""
+from urllib.parse import parse_qsl, quote, urlencode, urlsplit
 
-from .service_http import get_json
+from .service_http import get_json, post_json
 from .settings import HOSTNAME
 
 
-def read(host, token, endpoint, *, paginate=False):
+def _check_account(host, token):
     if not HOSTNAME.fullmatch(host) or not token or not token.isascii() or not token.isprintable():
         raise RuntimeError("请检查 GitLab 主机名和个人令牌。")
+
+
+def create_merge_request(host, token, project, payload):
+    _check_account(host, token)
+    url = f"https://{host}/api/v4/projects/{quote(project, safe='')}/merge_requests"
+    return post_json(url, "GitLab", "PRIVATE-TOKEN", token, token, payload)
+
+
+def read(host, token, endpoint, *, paginate=False):
+    _check_account(host, token)
     path = urlsplit(endpoint)
     if (path.scheme or path.netloc or path.fragment or path.path.startswith("/")
             or any(part in ("", ".", "..") for part in path.path.split("/"))):

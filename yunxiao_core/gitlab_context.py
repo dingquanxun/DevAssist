@@ -55,19 +55,44 @@ def links_in_text(text):
     return links
 
 
-def gitlab_get(endpoint, context, paginate=False):
-    host = settings().gitlab_host
+def _desktop_token(host):
     if desktop_auth.configured("gitlab"):
         account = desktop_auth.read_service("gitlab")
         if account["host"] != host:
             raise RuntimeError("团队 GitLab 主机与已保存的账号不一致，请先核对配置。")
-        return gitlab_api.read(host, account["token"], endpoint, paginate=paginate)
+        return account["token"]
     if not shutil.which("glab"):
         raise RuntimeError("请在本机运行 configure_token.py --service gitlab，或使用已登录的 glab。")
+    return None
+
+
+def gitlab_get(endpoint, context, paginate=False):
+    host = settings().gitlab_host
+    token = _desktop_token(host)
+    if token is not None:
+        return gitlab_api.read(host, token, endpoint, paginate=paginate)
     command = ["glab", "api", "--hostname", host, "--method", "GET"]
     if paginate:
         command.append("--paginate")
     return cli_json([*command, endpoint], context)
+
+
+def create_release_mr(project, source, target, sha):
+    host = settings().gitlab_host
+    token = _desktop_token(host)
+    payload = {"source_branch": source, "target_branch": target,
+               "title": f"Draft: 生产发布后将 {source} 合回 {target}",
+               "description": f"已部署并验收的生产提交为 {sha}。请评审核对后合入。"}
+    if token is not None:
+        return gitlab_api.create_merge_request(host, token, project, payload)
+    command = ["glab", "api", "--hostname", host, "--method", "POST",
+               f"projects/{quote(project, safe='')}/merge_requests"]
+    for key, value in payload.items():
+        command.extend(["--raw-field", f"{key}={value}"])
+    try:
+        return cli_json(command, "生产分支合回主干")
+    except RuntimeError:
+        raise RuntimeError("glab 未确认创建 MR，请检查项目授权并重新查询已有 MR。") from None
 
 
 def git_remotes(project):
@@ -92,14 +117,17 @@ def gitlab_remote_project(remote):
     return None
 
 
-def run_git(*args, timeout=15, isolated=False):
+def run_git(*args, timeout=15, isolated=False, ssh_command=None):
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_NO_REPLACE_OBJECTS": "1", "GIT_NO_LAZY_FETCH": "1"}
     if isolated:
         # A caller running inside a Git hook must not redirect the scratch repository.
         for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
                     "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_SHALLOW_FILE", "GIT_NAMESPACE", "GIT_PREFIX"):
             env.pop(key, None)
-    env.setdefault("GIT_SSH_COMMAND", "ssh -o BatchMode=yes")
+    # Let Git honor the checkout's core.sshCommand, the SSH agent and GIT_SSH.
+    if ssh_command:
+        env.setdefault("GIT_SSH_COMMAND", ssh_command)
+    env.setdefault("SSH_ASKPASS_REQUIRE", "never")
     return subprocess.run(
         ["git", "-c", "credential.interactive=false", *args], stdin=subprocess.DEVNULL,
         capture_output=True, text=True, errors="replace", env=env, timeout=timeout,

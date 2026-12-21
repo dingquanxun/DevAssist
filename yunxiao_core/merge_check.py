@@ -30,11 +30,11 @@ def _validate(repo, names):
         if (not name or name == "HEAD" or name.startswith(("-", "refs/"))
                 or _run(repo, "check-ref-format", f"refs/heads/{name}").returncode):
             raise ValueError("请填写有效的短分支名。")
-    if len(set(names)) != 3:
-        raise ValueError("主干、功能分支、测试分支必须互不相同。")
+    if len(set(names)) != len(names):
+        raise ValueError("主干、源分支和目标分支必须互不相同。")
 
 
-def _remote_heads(repo, names):
+def _remote_heads(repo, names, *, optional=()):
     refs = {f"refs/heads/{name}": name for name in names}
     output = _git(repo, "ls-remote", "--heads", "--", "origin", *refs)
     heads = {}
@@ -42,7 +42,7 @@ def _remote_heads(repo, names):
         sha, _, ref = line.partition("\t")
         if ref in refs and COMMIT_ID.fullmatch(sha):
             heads[refs[ref]] = sha
-    missing = [name for name in names if name not in heads]
+    missing = [name for name in names if name not in heads and name not in optional]
     if missing:
         raise RuntimeError("origin 缺少远端分支 " + "、".join(missing) + "，请核对分支和推送状态。")
     return heads
@@ -69,8 +69,14 @@ def _prepare(repo, scratch, remote, heads):
                 return
     if ":" not in remote and not Path(remote).is_absolute():
         remote = str((repo / remote).resolve())
-    _git(scratch, "fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "--", remote,
-         *(f"refs/heads/{name}" for name in heads), timeout=120)
+    # A separate bare repository does not inherit core.sshCommand from the checkout.
+    ssh = _run(repo, "config", "--get", "core.sshCommand")
+    fetch = run_git("-C", str(scratch), "-c", "core.hooksPath=/dev/null", "fetch", "--quiet",
+                    "--no-tags", "--no-recurse-submodules", "--", remote,
+                    *(f"refs/heads/{name}" for name in heads), timeout=120, isolated=True,
+                    ssh_command=ssh.stdout.rstrip("\n") if ssh.returncode == 0 else None)
+    if fetch.returncode:
+        raise RuntimeError("Git fetch 失败，请核对仓库、历史完整性及 origin 读取权限。")
     if _git(scratch, "rev-parse", "--is-shallow-repository").strip() != "false":
         raise RuntimeError("远端历史不完整，无法判断合入基线。")
 
@@ -205,16 +211,20 @@ def check_merge(checkout, test, feature=None, *, main="main", baseline=None, pro
     return report
 
 
-def main(argv=None, *, prog=None):
-    parser = argparse.ArgumentParser(prog=prog, description="只读检查功能分支合入迭代测试分支的基线和冲突",
-                                     allow_abbrev=False)
+def add_branch_arguments(parser, *, delivery=False):
     parser.add_argument("--checkout", default=".", help="含 origin 的本地仓库，默认当前目录")
-    parser.add_argument("--feature", help="功能分支短名，默认当前分支")
+    parser.add_argument("--feature", required=delivery, help="功能分支短名" if delivery else "功能分支短名，默认当前分支")
     parser.add_argument("--test", required=True, help="迭代登记的测试分支短名")
     parser.add_argument("--main", default="main", help="主干分支短名")
     parser.add_argument("--baseline", help="明确约定的迭代基线完整 SHA，默认使用远端最新主干")
-    parser.add_argument("--project", help="核对 origin 是否为登记的 GitLab 路径，如 group/app")
+    parser.add_argument("--project", required=delivery, help="核对 origin 是否为登记的 GitLab 路径，如 group/app")
     parser.add_argument("--full", action="store_true", help="读取并列出全部变更提交和文件")
+
+
+def main(argv=None, *, prog=None):
+    parser = argparse.ArgumentParser(prog=prog, description="只读检查功能分支合入迭代测试分支的基线和冲突",
+                                     allow_abbrev=False)
+    add_branch_arguments(parser)
     report = check_merge(**vars(parser.parse_args(argv)))
     print(safe_json(report, redact))
     return 0 if report["ok"] else 1

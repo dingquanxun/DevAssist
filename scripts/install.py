@@ -25,6 +25,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(ROOT if SOURCE else BUNDLE))
 from yunxiao_core.cli_io import CREDENTIAL_VARIABLES
 from yunxiao_core.desktop_auth import configured
+from yunxiao_core import git_access
 from yunxiao_core.integrity import compare_builds, inspect_build
 
 
@@ -219,6 +220,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="检查依赖，构建并安装 DevAssist。无需 Token。")
     parser.add_argument("--check", action="store_true", help="仅检查，不安装依赖、不构建、不注册")
     parser.add_argument("--with-gitlab", action="store_true", help="额外安装可选的 glab，桌面账号查询 MR 无需它")
+    git_access.add_arguments(parser)
     args = parser.parse_args(argv)
     try:
         dependencies(args.check, args.with_gitlab)
@@ -231,6 +233,14 @@ def main(argv=None):
         return 1
     print(f"DevAssist {version} 已启用，依赖、构建和安装文件核对通过。")
     print(f"插件 {PLUGIN}，在新对话中使用 ${NAME}:agent-start。")
+    access_ok = True
+    if args.checkout is not None or args.gitlab_host is not None or args.check_ssh:
+        access = git_access.inspect_access(args)
+        access_ok = access["ok"]
+        print("业务仓库 Git", access["message"])
+    else:
+        print("已有 Git 凭据可以沿用。加 --check-ssh 检查已配置的企业主机，或用 --gitlab-host 域名。"
+              "检查具体仓库用 --checkout 业务仓库目录。")
     if sys.platform.startswith("linux") and not Path("/usr/bin/secret-tool").is_file():
         print("桌面凭据还需系统的 secret-tool 和 Secret Service。请先补齐这两项。")
     print("桌面账号状态（未联网验证）", "，".join(
@@ -244,7 +254,7 @@ def main(argv=None):
         print("& " + " ".join("'" + part.replace("'", "''") + "'" for part in command))
     else:
         print(shlex.join(command))
-    return 0
+    return 1 if args.check and not access_ok else 0
 
 
 if __name__ == "__main__":

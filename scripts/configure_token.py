@@ -53,7 +53,8 @@ def configure_gitlab():
         raise RuntimeError("请填写 GitLab 主机名，不含仓库路径。")
     if current.explicit_gitlab_host and host != current.gitlab_host:
         raise RuntimeError("与团队配置的 gitlabHost 不一致，请先核对配置。")
-    print(f"请确认实例为 https://{host}。只读查询可使用 read_api 权限。")
+    print(f"请确认实例为 https://{host}。查询只需 read_api。通过 API 创建生产分支 MR 时，传统令牌需 api 权限。")
+    print("提交和推送代码沿用本机 Git 的 SSH 或 HTTPS 认证。这里仅验证 GitLab 身份，不测试写入。")
     token = secret("GitLab 个人访问令牌")
     me = gitlab_api.read(host, token, "user")
     if not isinstance(me, dict) or type(me.get("id")) is not int or me["id"] <= 0:

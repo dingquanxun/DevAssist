@@ -25,7 +25,7 @@ def git(path, *args):
     ).strip()
 
 
-class MergeCheckTests(unittest.TestCase):
+class GitHistory(unittest.TestCase):
     def setUp(self):
         env = mock.patch.dict(os.environ, {
             "GIT_AUTHOR_NAME": "Tester", "GIT_AUTHOR_EMAIL": "tester@example.org",
@@ -63,6 +63,8 @@ class MergeCheckTests(unittest.TestCase):
         git(self.server, "merge", "-q", "--no-edit", "main")
         return git(self.server, "rev-parse", "HEAD")
 
+
+class MergeCheckTests(GitHistory):
     def check(self, expected, **kwargs):
         options = {"checkout": self.client, "test": TEST, "feature": FEATURE, **kwargs}
         data = mc.check_merge(**options)

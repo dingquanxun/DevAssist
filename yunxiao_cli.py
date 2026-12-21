@@ -5,8 +5,8 @@ import argparse
 import sys
 
 from yunxiao_core import (
-    agent_task, cli_io, commands, doctor, gitlab_mr, jenkins_build, list_sprint_items, merge_check, release, settings,
-    sprint_query, sprint_setup, workitem_context,
+    agent_task, cli_io, commands, doctor, git_access, git_delivery, gitlab_mr, jenkins_build, list_sprint_items, merge_check,
+    release, release_mr, settings, sprint_query, sprint_setup, workitem_context,
 )
 
 
@@ -18,11 +18,14 @@ COMMANDS = {
     "sprint-setup": (sprint_setup.main, "创建迭代或补登记应用分支"),
     "agent-start": (agent_task.main, "生成 Coding Agent 开工任务"),
     "merge-check": (merge_check.main, "预检功能分支合入迭代测试分支的基线和冲突"),
+    "git-access": (git_access.main, "只读检查本机 Git 提交身份和业务仓库访问"),
+    "git-deliver": (git_delivery.main, "用本机 Git 推送功能分支或按预检结果合入迭代测试分支"),
     "gitlab-mr": (gitlab_mr.main, "只读查询 GitLab 合并请求、评审列表和差异"),
     "jenkins-build": (jenkins_build.main, "读取 Jenkins Job 的最新或指定构建"),
     "closeout": (commands.closeout_main, "跨迭代父项预检及收尾"),
     "effort": (commands.effort_main, "工时对账及本人补登"),
     "release": (release.main, "核实指定修复与部署验收证据"),
+    "release-mr": (release_mr.main, "生产发布验收后从生产分支向主干发起 GitLab 评审"),
     "doctor": (doctor.main, "核对当前构建、依赖、配置和安装目录"),
     "config": (settings.main, "查看当前团队配置"),
 }

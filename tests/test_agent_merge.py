@@ -57,6 +57,8 @@ class AgentMergeTests(unittest.TestCase):
         self.assertIn("本次可执行操作　merge", text)
         self.assertIn("每次合入前", text)
         self.assertIn("merge-check", text)
+        self.assertIn("git-deliver --merge-test", text)
+        self.assertIn("不直接推送主干", text)
         self.assertIn("不得把测试分支反向合入", text)
         self.assertNotIn("### 自测要求", text)
 
