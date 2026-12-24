@@ -72,6 +72,9 @@ class DependencyTests(unittest.TestCase):
         self.assertIn("DevAssist 1.0.0 已启用", output.getvalue())
         self.assertIn("devassist@devassist-local", output.getvalue())
         self.assertIn("$devassist:agent-start", output.getvalue())
+        self.assertIn("$devassist:update", output.getvalue())
+        self.assertIn("--check-update", output.getvalue())
+        self.assertIn("确认后才安装", output.getvalue())
         self.assertIn("待配置", output.getvalue())
         self.assertIn("configure_token.py", output.getvalue())
         self.assertNotIn("start_codex.py", output.getvalue())
@@ -149,6 +152,12 @@ class InstallTests(unittest.TestCase):
             ext = json.loads((bundle / "plugin.json").read_text())["extensions"]["com.openai"]
             hooks = json.loads((bundle / ext["hooks"]).read_text())["hooks"]
             self.assertEqual(set(hooks), {"UserPromptSubmit", "Stop", "Interrupt", "SessionEnd"})
+            update, = [hook for group in hooks["UserPromptSubmit"] for hook in group["hooks"]
+                       if "hooks/update.py" in hook["command"]]
+            self.assertTrue(update["async"])
+            self.assertTrue((bundle / "hooks/update.py").is_file())
+            self.assertTrue((bundle / "skills/update/SKILL.md").is_file())
+            self.assertIn("update", inspect_build(bundle)["commands"])
             self.assertTrue((bundle / "skills/task-usage/SKILL.md").is_file())
             self.assertIn("task-usage", inspect_build(bundle)["commands"])
             self.assertEqual(inspect_build(bundle)["status"], "valid")

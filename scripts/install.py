@@ -218,10 +218,16 @@ def install(check):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="检查依赖，构建并安装 DevAssist。无需 Token。")
-    parser.add_argument("--check", action="store_true", help="仅检查，不安装依赖、不构建、不注册")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="仅检查本地安装，不联网查新版本")
+    mode.add_argument("--check-update", action="store_true", help="立即检查 GitHub 发布版本，不安装")
+    mode.add_argument("--update", metavar="SHA", help="升级到已明确确认的完整 targetCommit")
     parser.add_argument("--with-gitlab", action="store_true", help="额外安装可选的 glab，桌面账号查询 MR 无需它")
     git_access.add_arguments(parser)
     args = parser.parse_args(argv)
+    if args.check_update or args.update is not None:
+        from yunxiao_core import plugin_update
+        return plugin_update.main(["check"] if args.check_update else ["apply", "--confirm", args.update])
     try:
         dependencies(args.check, args.with_gitlab)
         version = install(args.check)
@@ -233,6 +239,10 @@ def main(argv=None):
         return 1
     print(f"DevAssist {version} 已启用，依赖、构建和安装文件核对通过。")
     print(f"插件 {PLUGIN}，在新对话中使用 ${NAME}:agent-start。")
+    print(f"用 ${NAME}:update 检查版本、查看更新内容或确认升级。信任 hooks/update.py 后，"
+          "每天首次在 Codex 发消息时后台检查 GitHub，有新版才提醒，确认后才安装。")
+    print("未启用更新脚本时，已安装插件当天首次执行常规在线命令也会检查。"
+          "--check 只检查本机，--check-update 立即查新版。")
     print(f"用 ${NAME}:troubleshoot 只读排查环境问题。生产优先查 Elasticsearch，"
           "UAT 可离线分析集群管理页下载的日志，无需安装 kubectl。")
     from yunxiao_core.usage_service import SERVICE_URL

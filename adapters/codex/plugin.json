@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "devassist",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "在 Codex 里从云效工作项开始本地开发，用本机 Git 提测，核对 Jenkins 部署记录，排查 UAT 和生产环境问题，生产验收后发起 GitLab 评审。",
   "extensions": {
     "com.openai": {

@@ -23,6 +23,8 @@ class WorkshopMaterialsTests(unittest.TestCase):
             self.assertEqual(kit.read(plugin + "plugin.json"),
                              (docs.parents[1] / "adapters/codex/plugin.json").read_bytes())
             for name in ("hooks/hooks.json", "hooks/usage.py", "skills/task-usage/SKILL.md",
+                         "hooks/update.py", "skills/update/SKILL.md", "skills/update/references/releases.md",
+                         "yunxiao_core/plugin_update.py", "yunxiao_core/plugin_upgrade.py",
                          "yunxiao_core/task_usage.py", "yunxiao_core/usage_events.py",
                          "yunxiao_core/usage_upload.py", "yunxiao_core/usage_wire.py",
                          "yunxiao_core/credential_store.py", "yunxiao_core/usage_worker.py",

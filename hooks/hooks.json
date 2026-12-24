@@ -1,6 +1,7 @@
 {
   "hooks": {
     "UserPromptSubmit": [
+      {"hooks": [{"type": "command", "command": "python3 -I -B \"${PLUGIN_ROOT}/hooks/update.py\"", "async": true, "timeout": 20}]},
       {"hooks": [{"type": "command", "command": "python3 -I -B \"${PLUGIN_ROOT}/hooks/usage.py\"", "timeout": 3}]}
     ],
     "Stop": [

@@ -34,9 +34,34 @@ https://github.com/dingquanxun/DevAssist
 
 看到 `devassist@devassist-local` 已启用，先留着 Codex 返回的配置命令。遇到授权提示时，先核对来源和要执行的命令。
 
-**0.15.0 新增[环境排查](#排查-uat-和生产环境的问题)。** 生产优先查 Elasticsearch，UAT 优先分析集群管理页下载的日志。离线分析无需配置服务账号或安装 kubectl。
+**0.16.0 起支持[检查和确认更新](#检查和确认更新)。** 需要[排查环境问题](#排查-uat-和生产环境的问题)时，生产优先查 Elasticsearch，UAT 优先分析集群管理页下载的日志。离线分析无需配置服务账号或安装 kubectl。
 
 **安装时不会上传用量。** 沿用已登录的云效账号，正式开工或手动关联任务后才开始统计。安装脚本会提示本机记录哪些信息，以及这个版本是否配置了统一上报地址。升级会保留原有上传设置。想确认本机实际状态，可在 Codex 里说「只查团队上传状态，不补传」。[查看用量与上传设置](#团队用量怎么上报)
+
+### 检查和确认更新
+
+安装一次后，在 Codex 对话中直接说下面的话。用 `$devassist:update` 可以明确指定[更新技能](skills/update/SKILL.md)。
+
+| 你可以说 | DevAssist 会做什么 |
+| --- | --- |
+| 「检查 DevAssist 有没有新版本」 | 立即核对已安装版本和 GitHub 发布版本，显示目标提交。 |
+| 「查看 DevAssist 更新内容」 | 列出待升级版本的[更新说明](skills/update/references/releases.md)。已是最新版时展示当前版本说明。 |
+| 「确认升级 DevAssist」 | 核对之前展示的版本和提交，自动下载、安装并验证。生效后新开一个对话使用。 |
+
+**每天提醒一次。** 在 Codex 核对并信任[更新脚本](hooks/update.py)后，每个本地自然日首次在 Codex 发消息时，插件会在后台检查 GitHub，多个对话共用一次检查。有新版才提醒。忽略提醒或说「稍后」即可继续手头的工作。检查不读取提示词或业务日志，不上传用量、业务凭据或工作目录。用量统计与更新检查可分别启用。未信任更新脚本时，已安装插件会在当天首次执行查工作项、开工、查构建等常规在线命令时检查，提醒写入标准错误流。断网时保留当前版本，当天仍可手动重查。
+
+**确认范围只覆盖这次展示的提交。** 插件根据 Codex 注册的本地市场定位 DevAssist，保留业务仓库、个人凭据、配置和本机用量。源码安装只在官方仓库的干净发布分支上快进。工作区有改动、版本已变化或分支分叉时暂停。练习包安装只替换生成的插件，保留演练资料。安装或校验失败时会尝试恢复并验证旧版。若提示恢复未完成，保留现场，先检查本地安装。
+
+也可以在 DevAssist 源码目录执行。前两条只检查，第三条查看更新说明。最后一条仅在确认升级后运行，把 `$sha` 设为检查结果中的完整 `targetCommit`。
+
+```bash
+python3 scripts/install.py --check
+python3 scripts/install.py --check-update
+python3 yunxiao_cli.py update changes
+python3 scripts/install.py --update "$sha"
+```
+
+**从 0.15.0 或更早版本升级**，先让 Codex 按上面的安装提示更新一次。旧版没有每日检查脚本。首次升级完成后，在新对话中使用更新技能，按 Codex 的[事件脚本提示](https://learn.chatgpt.com/docs/hooks)核对信任状态。
 
 ### 已经能推代码，还要重新配 Git 吗？
 
@@ -294,7 +319,7 @@ codex plugin add devassist@devassist-local
 codex plugin list --marketplace devassist-local
 ```
 
-更新时重新构建，再运行 `codex plugin add devassist@devassist-local`。桌面端也可以在构建和注册后，选择 `devassist-local` 市场并安装 DevAssist。旧版升级请使用上面的安装脚本，让它一并处理旧注册。 [Codex 本地插件安装](https://developers.openai.com/plugins/build/plugins#how-local-marketplaces-work)
+日常升级用[检查和确认更新](#检查和确认更新)。本地开发调试时可重新构建，再运行 `codex plugin add devassist@devassist-local`。桌面端也可以在构建和注册后，选择 `devassist-local` 市场并安装 DevAssist。旧市场迁移请使用上面的安装脚本。[Codex 本地插件安装](https://developers.openai.com/plugins/build/plugins#how-local-marketplaces-work)
 
 用 `python3 plugins/devassist/yunxiao_cli.py doctor --compare "$installed_plugin_dir"` 核对实际安装目录与本次构建。即使版本号相同，也要检查内容摘要和可用命令。诊断在本地完成，凭据已配置仍需通过实际的只读请求验证权限。
 

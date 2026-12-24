@@ -6,12 +6,13 @@ import sys
 
 from yunxiao_core import (
     agent_task, cli_io, commands, doctor, git_access, git_delivery, gitlab_mr, jenkins_build, list_sprint_items, merge_check,
-    release, release_mr, settings, sprint_query, sprint_setup, task_usage, workitem_context,
+    plugin_update, release, release_mr, settings, sprint_query, sprint_setup, task_usage, workitem_context,
 )
 from yunxiao_core.troubleshoot import main as troubleshoot_main
 
 
 COMMANDS = {
+    "update": (plugin_update.main, "检查 DevAssist 更新、查看更新内容或升级到已确认的版本"),
     "devops": (cli_io.devops_main, "使用本机凭据执行云效 CLI 操作"),
     "workitem": (workitem_context.main, "查询工作项研发链路"),
     "sprint-query": (sprint_query.main, "查询迭代、test 分支和合入证据"),
@@ -43,6 +44,7 @@ def main(argv=None):
 
     if argv and argv[0] in COMMANDS:
         command, *arguments = argv
+        plugin_update.notify_on_use(command, arguments)
         run, _ = COMMANDS[command]
         options = {"commands": COMMANDS} if command == "doctor" else {}
         return run(arguments, prog=f"{parser.prog} {command}", **options)
