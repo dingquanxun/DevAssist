@@ -24,6 +24,8 @@ python3 ../../yunxiao_cli.py closeout "$workitem"
 
 ## 工时对账与补登
 
+用户问 Codex 实际运行了多久、使用了哪些模型或多少 Token 时，用[工作项用量](../task-usage/SKILL.md)核对。运行耗时包含工具等待，不能代替本人确认的云效工时。
+
 ```bash
 python3 ../../yunxiao_cli.py effort "$workitem" --also "$other_workitem"
 python3 ../../yunxiao_cli.py effort "$workitem" --task-target 10 --personal-target 6 --date "$work_date" --description "$description"

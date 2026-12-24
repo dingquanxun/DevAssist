@@ -111,7 +111,7 @@ def _linux(action, data, account):
 
 
 def credential(action, data=b"", *, service="yunxiao"):
-    if service not in ("yunxiao", "gitlab", "jenkins"):
+    if service not in ("yunxiao", "gitlab", "jenkins", "usage"):
         raise ValueError("Invalid credential service")
     # Keep the original account name so existing Yunxiao logins remain usable.
     account = ACCOUNT if service == "yunxiao" else ACCOUNT + "-" + service

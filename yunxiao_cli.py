@@ -6,7 +6,7 @@ import sys
 
 from yunxiao_core import (
     agent_task, cli_io, commands, doctor, git_access, git_delivery, gitlab_mr, jenkins_build, list_sprint_items, merge_check,
-    release, release_mr, settings, sprint_query, sprint_setup, workitem_context,
+    release, release_mr, settings, sprint_query, sprint_setup, task_usage, workitem_context,
 )
 
 
@@ -17,6 +17,7 @@ COMMANDS = {
     "sprint-items": (list_sprint_items.main, "汇总迭代内的工作项"),
     "sprint-setup": (sprint_setup.main, "创建迭代或补登记应用分支"),
     "agent-start": (agent_task.main, "生成 Coding Agent 开工任务"),
+    "task-usage": (task_usage.main, "按云效账号和工作项查看本机耗时、各 Agent 和模型的 Token 用量"),
     "merge-check": (merge_check.main, "预检功能分支合入迭代测试分支的基线和冲突"),
     "git-access": (git_access.main, "只读检查本机 Git 提交身份和业务仓库访问"),
     "git-deliver": (git_delivery.main, "用本机 Git 推送功能分支或按预检结果合入迭代测试分支"),

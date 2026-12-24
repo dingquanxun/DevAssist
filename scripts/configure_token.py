@@ -4,6 +4,7 @@ import getpass
 import os
 from pathlib import Path
 import shutil
+import sqlite3
 import sys
 import warnings
 
@@ -22,7 +23,7 @@ from yunxiao_core.settings import HOSTNAME, settings
 
 
 SERVICES = {"yunxiao": "云效", "gitlab": "GitLab", "jenkins": "Jenkins"}
-USAGE = ("用法  python3 scripts/configure_token.py [--service yunxiao|gitlab|jenkins] [--clear]\n"
+USAGE = ("用法  python3 scripts/configure_token.py [--service yunxiao|gitlab|jenkins|usage] [--clear]\n"
          "不带参数可选多项。--status 仅显示本机保存状态。单用 --clear 只删除云效账号。")
 
 
@@ -77,6 +78,27 @@ def configure_jenkins():
     auth.save_service("jenkins", {"root": root, "user": user, "token": token})
 
 
+def configure_usage(clear):
+    from yunxiao_core import usage_upload
+    if clear:
+        usage_upload.disable()
+        print("已关闭团队上传，清除本机上传凭据和待传列表。保留本机统计和已上传的数据。")
+        return
+    endpoint = input("团队用量服务 HTTPS 根地址 ").strip().rstrip("/")
+    print(f"请核对接收地址 {endpoint}。不要使用云效、GitLab 或 Jenkins 的令牌。")
+    token = secret("团队用量专用令牌")
+    account = usage_upload.verify(endpoint, token)
+    print(f"接收地址 {endpoint}，范围 {account['scope']}，成员 {account['member']}。")
+    print("启用后自动上传该范围的新轮次，包括云效用户 ID、组织名称、设备 ID、工作项 ID、编号和标题，"
+          "以及用量去重标识、父轮次标识、开始时间、用时、Token、Agent、模型和状态。对话正文、代码和业务凭据不会上传。")
+    print("若更换地址、组织或成员，将清空原待传列表。本机明细保留。")
+    if input("确认开启请输入“上传”，其他输入取消 ").strip() != "上传":
+        print("已取消，原设置不变。")
+        return
+    usage_upload.enable(account, token)
+    print("团队用量上传已开启。可信事件脚本会自动发送，也可在 Codex 里要求补传。")
+
+
 def status():
     for i, (service, name) in enumerate(SERVICES.items(), 1):
         print(f"{i}. {name}　" + ("已保存" if auth.configured(service) else "未配置"))
@@ -109,9 +131,12 @@ def main():
     if clear:
         args.remove("--clear")
     if (not sys.stdin.isatty() or
-            (args and (len(args) != 2 or args[0] != "--service" or args[1] not in SERVICES))):
+            (args and (len(args) != 2 or args[0] != "--service" or args[1] not in (*SERVICES, "usage")))):
         sys.exit("请在个人终端运行 configure_token.py，不接受 Token 参数或管道输入。\n" + USAGE)
     try:
+        # Optional, never included when the regular setup wizard selects all accounts.
+        if args == ["--service", "usage"]:
+            return configure_usage(clear)
         if clear:
             service = args[1] if args else "yunxiao"
             auth.clear(service)
@@ -137,6 +162,8 @@ def main():
             print("可以关闭终端，直接打开 Codex 桌面端，在项目里新开对话。")
     except RuntimeError as error:
         sys.exit(str(error))
+    except sqlite3.Error:
+        sys.exit("请检查本机用量库的文件权限和占用情况，再核对用量上传状态。")
     except (OSError, KeyboardInterrupt, EOFError, getpass.GetPassWarning):
         sys.exit("已停止。已完成的配置保留，请确认终端支持隐藏输入后重试。")
 

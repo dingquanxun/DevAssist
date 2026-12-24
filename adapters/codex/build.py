@@ -20,6 +20,7 @@ IGNORED_FILES = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store")
 def assemble(bundle):
     shutil.copytree(ROOT / "yunxiao_core", bundle / "yunxiao_core", ignore=IGNORED_FILES)
     shutil.copytree(ROOT / "skills", bundle / "skills", ignore=IGNORED_FILES)
+    shutil.copytree(ROOT / "hooks", bundle / "hooks", ignore=IGNORED_FILES)
     shutil.copy2(ROOT / "yunxiao_cli.py", bundle / "yunxiao_cli.py")
     (bundle / "scripts").mkdir()
     for filename in ("configure_token.py", "start_codex.py"):

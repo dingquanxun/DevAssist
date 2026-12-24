@@ -1,29 +1,26 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "devassist",
-  "version": "0.12.0",
+  "version": "0.14.0",
   "description": "在 Codex 里从云效工作项开始本地开发，用本机 Git 提测，核对 Jenkins 部署记录，生产验收后发起 GitLab 评审。",
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "DevAssist",
         "shortDescription": "Codex 里的本地开发工作流",
-        "longDescription": "从云效工作项核对需求、验收条件和迭代分支。沿用本机 Git 认证，预检通过后按授权合入并推送测试分支。核对生产部署和验收记录后，从生产分支向主干发起 GitLab 合并请求。",
+        "longDescription": "从云效工作项核对需求、验收条件和迭代分支。沿用本机 Git 认证，预检通过后按授权合入并推送测试分支。核对生产部署和验收记录后，从生产分支向主干发起 GitLab 合并请求。按云效账号和工作项汇总 Codex 运行时间，按 Agent 和模型查看 Codex、pi、Kimi 与 Antigravity 的 Token 消耗。",
         "category": "Developer Tools",
         "websiteURL": "https://github.com/dingquanxun/DevAssist",
         "brandColor": "#D4914A",
         "composerIcon": "./assets/composer-icon.png",
         "logo": "./assets/logo.png",
         "defaultPrompt": [
-          "合入当前迭代前，核对功能分支和测试分支是否落后于 main，列出额外变更和冲突。",
-          "查进行中的云效迭代，核对应用的 test 分支、合入提交和已配置的 Jenkins 构建。",
-          "创建云效迭代并登记各应用的 test 分支，或给已有迭代补登记。",
           "根据云效工作项链接和涉及的应用，查 test 分支并生成 Coding Agent 开工任务。",
-          "根据这个云效工作项链接，查关联需求、子任务、迭代、工时和 GitLab MR。",
-          "根据业务需求链接，拟一份关联技术需求和任务拆分方案。",
-          "汇总指定迭代里的跨项目工作项、完成状态和待补工时。"
+          "合入当前迭代前，核对功能分支和测试分支是否落后于 main，列出额外变更和冲突。",
+          "汇总当前云效工作项的运行时长和 Token，按 Agent 和模型列出明细。"
         ]
-      }
+      },
+      "hooks": "./hooks/hooks.json"
     }
   }
 }

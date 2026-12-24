@@ -301,7 +301,7 @@ class MergeCheckTests(GitHistory):
         graph = mock.Mock(warnings=[])
         graph.resolve_item.return_value = item
         graph.relation_ids.return_value = []
-        argv = ["agent-start", "EX-7", "--app", "API", "--allow", "merge",
+        argv = ["agent-start", "EX-7", "--app", "API", "--allow", "merge", "--no-track",
                 "--merge-check", "API", str(self.client), FEATURE]
 
         def task(*extra):

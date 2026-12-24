@@ -138,6 +138,23 @@ class InstallTests(unittest.TestCase):
             script.write_text("changed", encoding="utf-8")
             self.assertEqual(inspect_build(bundle)["status"], "modified")
 
+    def test_usage_hooks_and_skill_are_packaged_and_verified(self):
+        from adapters.codex.build import assemble
+        from yunxiao_core.integrity import inspect_build, write_build_info
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = Path(tmp)
+            assemble(bundle)
+            write_build_info(install.ROOT, bundle)
+            ext = json.loads((bundle / "plugin.json").read_text())["extensions"]["com.openai"]
+            hooks = json.loads((bundle / ext["hooks"]).read_text())["hooks"]
+            self.assertEqual(set(hooks), {"UserPromptSubmit", "Stop", "Interrupt", "SessionEnd"})
+            self.assertTrue((bundle / "skills/task-usage/SKILL.md").is_file())
+            self.assertIn("task-usage", inspect_build(bundle)["commands"])
+            self.assertEqual(inspect_build(bundle)["status"], "valid")
+            (bundle / "hooks/usage.py").write_text("changed")
+            self.assertEqual(inspect_build(bundle)["status"], "modified")
+
     def test_first_use_builds_registers_and_verifies_actual_path(self):
         with patch.object(install, "plugin", side_effect=[
             {"marketplaces": []}, {}, {"marketplaces": [self.source]},

@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {"hooks": [{"type": "command", "command": "python3 -I -B \"${PLUGIN_ROOT}/hooks/usage.py\"", "timeout": 3}]}
+    ],
+    "Stop": [
+      {"hooks": [{"type": "command", "command": "python3 -I -B \"${PLUGIN_ROOT}/hooks/usage.py\"", "timeout": 3}]}
+    ],
+    "Interrupt": [
+      {"hooks": [{"type": "command", "command": "python3 -I -B \"${PLUGIN_ROOT}/hooks/usage.py\"", "timeout": 2}]}
+    ],
+    "SessionEnd": [
+      {"hooks": [{"type": "command", "command": "python3 -I -B \"${PLUGIN_ROOT}/hooks/usage.py\"", "timeout": 3}]}
+    ]
+  }
+}

@@ -233,6 +233,19 @@ def main(argv=None):
         return 1
     print(f"DevAssist {version} 已启用，依赖、构建和安装文件核对通过。")
     print(f"插件 {PLUGIN}，在新对话中使用 ${NAME}:agent-start。")
+    from yunxiao_core.usage_service import SERVICE_URL
+    print("正式开工或手动关联任务后，本机记录云效用户 ID、组织名称、设备 ID、工作项 ID、编号和标题，"
+          "统计 Codex 运行时长、Token、模型和状态。不会自动登记云效工时。")
+    print("Codex 子会话和通过 task-usage run 调用的 pi、Kimi、Antigravity（agy）沿用当前工作项，"
+          "按 Agent 和模型汇总 Token。缺失用量标为未知。外部工具按需使用，不自动安装。")
+    if SERVICE_URL:
+        print(f"团队用量服务 {SERVICE_URL}。开工后核对组织范围，获准且开启上传时发送上述信息、"
+              "去重标识、父轮次标识和开始时间。macOS 支持定时补传，可随时要求关闭团队上传。")
+    else:
+        print("本版本未配置统一上报地址，新安装默认只在本机统计。已有手动上传设置保持不变。")
+    print(f"用 ${NAME}:task-usage 按云效账号查本机用量，或说「只查团队上传状态，不补传」。")
+    print("要在每轮结束时自动记录，请在 Codex 中核对并信任 hooks/usage.py。"
+          "未启用时，查询会从已关联的本地会话补齐记录。")
     access_ok = True
     if args.checkout is not None or args.gitlab_host is not None or args.check_ssh:
         access = git_access.inspect_access(args)

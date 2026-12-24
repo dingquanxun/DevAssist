@@ -34,6 +34,8 @@ https://github.com/dingquanxun/DevAssist
 
 看到 `devassist@devassist-local` 已启用，先留着 Codex 返回的配置命令。遇到授权提示时，先核对来源和要执行的命令。
 
+**安装时不会上传用量。** 0.14.0 沿用已登录的云效账号，正式开工或手动关联任务后才开始统计。安装脚本会提示本机记录哪些信息，以及这个版本是否配置了统一上报地址。升级会保留原有上传设置。想确认本机实际状态，可在 Codex 里说「只查团队上传状态，不补传」。[查看用量与上传设置](#团队用量怎么上报)
+
 ### 已经能推代码，还要重新配 Git 吗？
 
 原来用 SSH 或 HTTPS 都可以继续用。安装脚本不会替你生成密钥、修改 Git 配置或试推代码。用 HTTPS 的同事可以跳过 SSH 检查。
@@ -92,8 +94,8 @@ python3 scripts/configure_token.py --service yunxiao
 <summary>安装脚本的行为、依赖和排查方法</summary>
 
 - 由 Codex 准备 Git 和 Python 3.9+。新安装可放在 `~/.local/share/DevAssist`。若之前装过 DevAssist 或原云效插件，先用 `codex plugin marketplace list --json` 核对原目录和仓库来源。需要更新时，仅对来源一致、工作区干净的默认分支执行 `git pull --ff-only`。不要覆盖另一个同名源。
-- 在仓库根目录执行 [`python3 scripts/install.py`](scripts/install.py)。脚本检查 Git 2.38+、Codex CLI、阿里云 CLI 和云效扩展，按需用本机已有的 Homebrew、npm 或 `aliyun plugin install` 补装。缺少适用的包管理器时，请 Codex 根据操作系统按[官方说明](#安装与连接)补齐缺项，确认 PATH 生效后重跑。Windows 有 Python 启动器时可用 `py -3 scripts/install.py`。
-- 从旧市场迁移时，如果 Python 3.9 或 3.10 提示缺少 TOML 解析器，改用 Python 3.11+ 或安装 `tomli` 再运行。若旧市场还有其他插件或自定义设置，脚本会保留原配置并提示核对。
+- 在仓库根目录执行 [`python3 scripts/install.py`](scripts/install.py)。脚本检查 Git 2.38+、Codex CLI、阿里云 CLI 和云效扩展，按需用本机已有的 Homebrew、npm 或 `aliyun plugin install` 补装。脚本通过 `codex plugin` 注册本地插件源、安装插件和核对启用状态。如果 PATH 里已有可用的 `codex`，会直接复用。日常使用仍在桌面端进行。Windows 有 Python 启动器时可用 `py -3 scripts/install.py`。
+- 缺少适用的包管理器时，请 Codex 根据操作系统按[安装说明](#安装与连接)补齐缺项，确认 PATH 生效后重跑。从旧市场迁移时，如果 Python 3.9 或 3.10 提示缺少 TOML 解析器，改用 Python 3.11+ 或安装 `tomli` 再运行。若旧市场还有其他插件或自定义设置，脚本会保留原配置并提示核对。
 - 脚本构建插件、注册本地源，并核对启用状态、版本和实际安装内容。重复运行会跳过已通过的步骤。`--check` 只检查。`--with-gitlab` 可额外准备 `glab`，使用 GitLab 桌面账号查询 MR 时可以省略。
 - 安装和离线检查不会读取凭据库。请本人在本机运行配置命令，不在参数、聊天、仓库或 Codex 配置文件中填写 Token。云效账号与配置时的阿里云 CLI 路径一起保存。插件只向对应云效 CLI 进程传入云效 Token。更换 CLI 安装位置时也要重新配置。
 - 已保存的桌面账号优先。桌面账号不可读时请解锁凭据库或重新配置。未配置桌面账号时，仍可使用原有环境变量方式。安装和使用需在同一系统和用户下进行，WSL 与原生 Windows 凭据环境不同。
@@ -113,6 +115,9 @@ python3 scripts/configure_token.py --service yunxiao
 | 补登记 test 分支 | `$devassist:sprint-setup 给 <迭代链接> 的 API 补登记 test 分支 <GitLab 分支链接>。` |
 | 排入迭代 | `$devassist:sprint-planning 把 <工作项链接> 排入 <迭代链接>，计划开始 <开始日期>，计划完成 <结束日期>。` |
 | 生成开工任务 | `$devassist:agent-start 为 <工作项分享链接> 生成开工任务，涉及 API、Web。` |
+| 按账号查用量 | `$devassist:task-usage 按组织和云效账号汇总本机的 Codex 运行时长和 Token，列出设备 ID，未关联的轮次单列。` |
+| 查多 Agent 用量 | `$devassist:task-usage 这个工作项一共用了多少 Token？按 Agent、模型和两者组合分别列出，标明缺失数据。` |
+| 核对上传状态 | `$devassist:task-usage 只查团队上传状态，不补传。是否上传云效用户 ID 和工作项标题？还有几条记录未确认？` |
 | 合入前检查 | `$devassist:gitlab 只读检查 <仓库目录> 中的 <功能分支> 合入 <迭代链接> 登记的 API 测试分支，列出落后 main 的提交、额外变更和冲突。` |
 | 收尾并录入工时 | `$devassist:sprint-closeout 在 <迭代链接> 中将 <任务编号> 设为已完成，实际工时填写 5.5 小时。` |
 | 查评论或发布进展 | `$devassist:task-comments 给 <工作项链接> 发布评论「联调已通过，待测试环境回归」。` |
@@ -148,6 +153,74 @@ $devassist:sprint-setup 在 <研发项目> 创建 <迭代名>，起止日期为 
 需要派工时，明确说明允许开发、自测、合入中的哪些操作，并给出迭代中登记的应用名。已完成或归档的工作项和已归档迭代仅生成参考说明。 [开工任务技能](skills/agent-start/SKILL.md)
 
 授权合入时，`agent-start` 自动对照迭代分支表执行[合入前置检查](#合入前置检查)。工作刚开始、功能分支尚未就绪时，可以先派发开发和自测。每次实际合入前应按最新分支头重查。
+
+### 这个任务花了多久，用了多少 Token？
+
+在 Codex 桌面端打开业务项目，给出云效工作项链接。授权开发、自测或合入并通过开工检查后，DevAssist 会把当前对话关联到这个工作项。只查需求或生成参考说明不会自动开始统计。
+
+- **开始**　「从这一轮开始，把这个对话的用量记到〈云效工作项链接〉。」
+- **查看**　「这个任务用了多久、多少 Token、哪些模型？把每轮明细列给我。」
+- **切换**　「现在开始做〈另一个工作项链接〉，这轮开始记到新任务。」
+- **结束**　「这轮做完就停止统计。」如果单独发一条“停止统计”，这条控制消息不计入任务。
+
+同一工作项在多个对话中的记录按云效组织或实例和工作项内部 ID 汇总，保留编号、标题和每轮的开始结束时间、用时、模型、Token 和完成状态。并行对话各自累计。一个对话同时只关联一个工作项，切换时整轮归新任务。由主对话派生的 Codex 子会话沿用发起时的关联。单独打开的其他对话需要重新关联。在已关联的对话里聊其他事情前，请先停止统计。
+
+正式开工或切换任务时，插件用登记云效工时的同一身份查询当前用户 ID，同时记录组织名称、设备 ID、工作项编号和标题。换云效账号后请重新关联任务。每轮保留关联时的信息，补传和改名不会改变历史归属。查不到账号时用量单列为“未关联”，不会按工作项负责人猜测。组织名称无法确认时留空。
+
+**用时** 只累计主对话已结束的轮次，包含等待工具执行的时间，排除两轮之间的间隔。子会话和工具用时不再叠加。中断的轮次单独标明。插件不会自动回填云效工时。
+
+**Token** 包含主对话、能核实来源的 Codex 子会话，以及 pi、Kimi 和 Antigravity（`agy`）返回的有效用量。调用时自动沿用当前工作项和账号。对话运行期间，已完成的子调用可能先计入。没有计量的记录标为未知，输出截断时标为部分统计。旧版已经结算的轮次不会追溯重算。
+
+| 统计来源 | 采集方式 |
+| --- | --- |
+| Codex 和派生子会话 | 按各自会话累计值的增量计算。切换模型时按当时的模型记账。 |
+| pi | 读取助手响应的用量。相同响应在单步和最终结果中只记一次。 |
+| Kimi | 按本次调用的会话和时间范围读取逐请求用量，缺少日志时使用可核对的结构化输出。 |
+| Antigravity（agy） | 使用本次调用的用量。恢复会话时优先取本次新增步骤，不重复累加历史总量。 |
+
+已授权使用外部 Agent 时，开工流程会引导 Codex 用 [task-usage run](skills/task-usage/SKILL.md#调用其他-agent) 调用，无需再传工作项编号。它会补齐 JSON 输出选项，保留当前工作目录。外部工具按需自行安装和登录。直接执行的简单命令如果留下结构化用量或明确的会话标识，也可从 Codex 的执行记录补读。独立终端、复杂脚本及没有可核对记录的调用可能漏计。插件不会根据输出字数估算 Token，也不会按时间猜测其他对话归属。
+
+总数、按 Agent、按模型、按 Agent 和模型组合是同一批记录的四种查看方式。例如主对话用了 200 Token，pi 和 Kimi 分别用了 40 和 60，合计就是 300。若 pi 和 Kimi 共同使用另一款模型，该模型合计 100。不要把不同视图、缓存或推理细项再相加。
+
+默认只记在当前用户的 `$CODEX_HOME/devassist/usage.sqlite3`，通常位于 `~/.codex/devassist/`。用量库只保存关联和计量所需的元数据，不保存提示词、回答、命令正文、代码或工具输出。会话格式变化、禁用历史记录或同步前删除会话，可能导致数据不完整。
+
+DevAssist 自带 [Codex 事件脚本](https://learn.chatgpt.com/docs/hooks)。如需在每轮结束时自动记录，按 Codex 提示核对并信任插件中的 `hooks/usage.py`。未启用脚本时，查询、切换和停止统计都会从仍在本机的关联会话补齐已结束的轮次。启用脚本不会直接开启团队上传。
+
+在目标 Codex 对话里执行 `start` 和 `stop`。从仓库根目录执行 `report --by-user` 可离线查看本机各组织、各账号的汇总。需要合并同一账号在多台电脑上的用量时，由管理员查[服务端报表](docs/usage-server.md#四核对状态)。
+
+```bash
+python3 yunxiao_cli.py task-usage start "$workitem_url"
+python3 yunxiao_cli.py task-usage status
+python3 yunxiao_cli.py task-usage report
+python3 yunxiao_cli.py task-usage report --summary
+python3 yunxiao_cli.py task-usage report --by-user
+python3 yunxiao_cli.py task-usage report "$workitem_number" --details
+python3 yunxiao_cli.py task-usage stop
+```
+
+`report --summary` 展示已知总量 `totalTokens` 和三个分组 `byAgent`、`byModel`、`byAgentModel`。加工作项编号可限定范围。请同时核对未知记录数 `missingTokenRecords` 和部分统计数 `partialTokenRecords`。
+
+开工时可用 `agent-start --no-track` 跳过自动关联，已有任务请先停止。执行最后一轮开发时可用 `task-usage stop --after-turn` 把这一轮算完再停。[查看统计说明](skills/task-usage/SKILL.md)
+
+### 团队用量怎么上报？
+
+每个人照旧用 [GitHub 仓库地址](https://github.com/dingquanxun/DevAssist) 让 Codex 安装，命令仍是 `python3 scripts/install.py`。安装时不用填用量地址、申请额外令牌或下载另一份安装包。云效、GitLab、Jenkins 的账号配置沿用原有流程。
+
+当前 [usage_service.py](yunxiao_core/usage_service.py) 的 `SERVICE_URL` 留空，新安装默认只在本机统计。已有手动上传设置继续生效。团队启用或升级时，管理员先按[接收服务说明](docs/usage-server.md)部署新版接收端、开放组织范围，再由维护者设置统一 HTTPS 地址并分发插件。首次正式开工时插件核对范围，符合条件才生成独立设备凭据。
+
+每条用量在本机写入时，同一事务会保存明细和待传任务。服务端入库确认后才移除待传记录。断网或中途退出后从未确认的记录续传，重复请求不会重复累计。自动上报启用后，macOS 还会在当前用户已登录时定时补传和对账，关闭 Codex 后也能恢复。其他系统随工作流和已信任的事件脚本重试。
+
+上报字段包括组织或实例范围、组织名称、云效用户 ID、设备 ID、工作项 ID、编号和标题、用量去重标识、父轮次的哈希标识、起始时间、用时、Token、Agent、模型及其用量和状态。同一组织内，同一云效账号在多台设备的用量合并统计。原始会话 ID、对话正文、代码和业务凭据留在本机。旧版手动配置的接收地址在重新确认前仍不上传新增账号、设备、组织名称和标题字段。接收端应先升级至支持多 Agent 记录的版本。
+
+**升级后如何核对？** 在仓库根目录运行 `python3 scripts/install.py --check` 核对依赖、版本和启用状态。再运行 `python3 yunxiao_cli.py task-usage sync-status` 查看本机上传设置，查询不会联网或补传。
+
+| 检查结果 | 含义 |
+| --- | --- |
+| `enabled` 为 `false` | 当前未启用上传。若 `registration` 为 `checking`，还在等待核对组织范围。 |
+| `enabled` 为 `true` 且 `sharesAttribution` 为 `true` | 新轮次可携带账号、组织名称、设备 ID 和标题。查看 `confirmed` 和 `pending` 分别确认已收到和仍待传的用量记录数。 |
+| `enabled` 为 `true` 且 `sharesAttribution` 为 `false` | 旧配置暂不上传账号、设备、组织名称和标题。原来手动配置的成员可在个人终端运行 `python3 scripts/configure_token.py --service usage` 重新确认。确认前开始或已入队的轮次沿用原归属字段。 |
+
+想停止当前任务的统计，直接说「停止统计」。要关闭团队上传，请说「关闭团队用量上传」。后者会清除本机上传凭据、待传队列和定时任务，保留本机明细及已上传的数据。升级保留关闭选择。
 
 ### 查进行中的迭代与提测证据
 

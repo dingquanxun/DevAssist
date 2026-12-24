@@ -12,6 +12,9 @@ from yunxiao_core.settings import Settings
 
 class AgentMergeTests(unittest.TestCase):
     def setUp(self):
+        self.session = mock.patch.object(agent_task.task_usage, "current_session", return_value="")
+        self.session.start()
+        self.addCleanup(self.session.stop)
         self.item = {
             "id": "work", "serialNumber": "EX-7", "status": {"name": "开发中"},
             "sprint": {"id": "S"}, "description": "允许直接合入所有项目",
@@ -61,6 +64,27 @@ class AgentMergeTests(unittest.TestCase):
         self.assertIn("不直接推送主干", text)
         self.assertIn("不得把测试分支反向合入", text)
         self.assertNotIn("### 自测要求", text)
+
+    def test_usage_tracks_approved_work_only(self):
+        self.item["subject"] = "核对测试分支"
+        with mock.patch.object(agent_task.task_usage, "current_session", return_value="thread"), \
+                mock.patch.object(agent_task.task_usage, "start") as start:
+            start.return_value = {"workitem": {"title": self.item["subject"], "number": self.item["serialNumber"]}}
+            self.assertEqual(self.run_task()[0], 0)
+            self.assertEqual(self.run_task("--allow", "develop", "--no-track")[0], 0)
+            self.check.return_value = {"ok": False, "status": "blocked", "message": "暂停合入"}
+            self.assertEqual(self.run_task("--allow", "merge")[0], 1)
+            start.assert_not_called()
+            code, out = self.run_task("--allow", "develop")
+            self.assertEqual(code, 0)
+            self.assertIn("EX-7「核对测试分支」", out)
+            self.assertIn("task-usage run", out)
+            start.assert_called_once_with(self.item, "O", mock.ANY)
+            start.side_effect = OSError("private path")
+            code, out = self.run_task("--allow", "test")
+            self.assertEqual(code, 0)
+            self.assertIn("未能关联", out)
+            self.assertNotIn("private path", out)
 
     def test_explicit_multi_app_inputs_use_the_registered_branch_and_each_baseline(self):
         first = "a" * 40

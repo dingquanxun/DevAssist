@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 from .assignment import ALLOWED_PERMISSIONS, reference_only, render_task
-from . import desktop_auth
+from . import desktop_auth, task_usage, usage_worker
 from .cli_io import record_list, redact
 from .gitlab_context import verify_branch
 from .gitlab_evidence import checkout_project
@@ -143,6 +143,7 @@ def main(argv=None, *, prog=None):
     parser.add_argument("--organization-id")
     parser.add_argument("--allow", action="append", choices=ALLOWED_PERMISSIONS, default=[],
                         help="允许的操作，可重复。省略时只生成参考上下文")
+    parser.add_argument("--no-track", action="store_true", help="本次开工不自动关联 Codex 用量")
     parser.add_argument("--merge-check", action="append", nargs=3, default=[], metavar=("APP", "CHECKOUT", "FEATURE"),
                         help="合入预检使用的应用、仓库路径、功能分支。默认按当前仓库和分支匹配，可重复")
     parser.add_argument("--baseline", action="append", nargs=2, default=[], metavar=("APP", "SHA"),
@@ -152,8 +153,9 @@ def main(argv=None, *, prog=None):
     args = parser.parse_args(argv)
 
     try:
+        region = desktop_auth.setting(desktop_auth.REGION)
         reference, org_id, project_id, input_url = resolve_reference(
-            args.workitem, args.organization_id, args.project, desktop_auth.setting(desktop_auth.REGION),
+            args.workitem, args.organization_id, args.project, region,
         )
         if any(not name.strip() for name in args.app):
             raise ValueError("请提供迭代中登记的应用名。")
@@ -196,7 +198,21 @@ def main(argv=None, *, prog=None):
             parent_url=workitem_record(parent)["url"] if parent else None,
             permissions=args.allow, warnings=graph.warnings, merge_checks=checks,
         )))
-        if any(not report["ok"] for report in checks.values()):
+        blocked = any(not report["ok"] for report in checks.values())
+        executable = not blocked or any(p in args.allow for p in ("develop", "test"))
+        if (not reference_mode and executable and not args.no_track and task_usage.current_session()):
+            try:
+                usage = task_usage.start(item, org_id, region)
+                usage_worker.schedule(usage)
+                record = usage["workitem"]
+                print(f"已关联本机 Codex 用量　{record['number']}「{record['title']}」")
+                print("Codex 子会话自动继承。已获授权调用 pi、Kimi 或 Antigravity 时，"
+                      "用 task-usage run pi、kimi 或 agy 执行并记录本次用量。")
+                if usage.get("warning"):
+                    print(usage["warning"], file=sys.stderr)
+            except task_usage.ERRORS:
+                print("未能关联本机 Codex 用量，请核对会话和工作项，使用 task-usage status 查看。", file=sys.stderr)
+        if blocked:
             return 1
     except (RuntimeError, ValueError) as error:
         print(redact(str(error)), file=sys.stderr)

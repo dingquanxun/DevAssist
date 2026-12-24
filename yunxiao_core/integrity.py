@@ -85,6 +85,12 @@ def _collect_digest(base, manifest):
                 files.append(_guard(config_file, base))
     core_py = 0
     directories = [core_dir, skills_dir]
+    hooks = base / "hooks"
+    if hooks.exists() or hooks.is_symlink():
+        _guard(hooks, base)
+        if not hooks.is_dir():
+            raise ValueError("插件 hooks 目录无效")
+        directories.append(hooks)
     # New bundles include the icon next to their manifest. Older bundles have no assets.
     assets = manifest.parent / "assets"
     if assets.exists() or assets.is_symlink():

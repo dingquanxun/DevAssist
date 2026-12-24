@@ -22,6 +22,16 @@ class WorkshopMaterialsTests(unittest.TestCase):
             self.assertEqual(kit.read(plugin + setup), kit.read(prefix + setup))
             self.assertEqual(kit.read(plugin + "plugin.json"),
                              (docs.parents[1] / "adapters/codex/plugin.json").read_bytes())
+            for name in ("hooks/hooks.json", "hooks/usage.py", "skills/task-usage/SKILL.md",
+                         "yunxiao_core/task_usage.py", "yunxiao_core/usage_events.py",
+                         "yunxiao_core/usage_upload.py", "yunxiao_core/usage_wire.py",
+                         "yunxiao_core/credential_store.py", "yunxiao_core/usage_worker.py",
+                         "yunxiao_core/usage_outbox.py", "yunxiao_core/usage_schedule.py",
+                         "yunxiao_core/usage_agents.py", "yunxiao_core/usage_totals.py",
+                         "yunxiao_core/usage_service.py"):
+                self.assertEqual(kit.read(plugin + name), (docs.parents[1] / name).read_bytes())
+            self.assertEqual(kit.read(prefix + "scripts/install.py"),
+                             (docs.parents[1] / "scripts/install.py").read_bytes())
             guide = kit.read("DevAssist-workshop/开始使用.html").decode("utf-8")
         with ZipFile(docs / "DevAssist.pptx") as deck:
             slides = "\n".join("".join(ET.fromstring(deck.read(name)).itertext())
