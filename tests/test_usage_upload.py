@@ -106,7 +106,7 @@ class ReceiverTests(unittest.TestCase):
             output = io.StringIO()
             with patch.object(usage_service, "SERVICE_URL", endpoint), \
                     patch.object(install, "dependencies"), patch.object(install, "configured", return_value=True), \
-                    patch.object(install, "install", return_value="0.14.0"), redirect_stdout(output), \
+                    patch.object(install, "install", return_value="0.15.0"), redirect_stdout(output), \
                     patch("builtins.input", side_effect=AssertionError), \
                     patch("getpass.getpass", side_effect=AssertionError), \
                     patch.object(sync, "_request", side_effect=AssertionError):
@@ -115,7 +115,8 @@ class ReceiverTests(unittest.TestCase):
             notice = output.getvalue()
             for text in ("云效用户 ID", "组织名称", "设备 ID", "编号和标题", "不会自动登记云效工时",
                          "按 Agent 和模型汇总", "Antigravity（agy）", "task-usage run",
-                         "$devassist:task-usage", "只查团队上传状态，不补传"):
+                         "$devassist:task-usage", "只查团队上传状态，不补传",
+                         "$devassist:troubleshoot", "生产优先查 Elasticsearch", "无需安装 kubectl"):
                 self.assertEqual(notice.count(text), 2)
             if endpoint:
                 self.assertIn(endpoint, notice)

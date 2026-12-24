@@ -8,6 +8,7 @@ from yunxiao_core import (
     agent_task, cli_io, commands, doctor, git_access, git_delivery, gitlab_mr, jenkins_build, list_sprint_items, merge_check,
     release, release_mr, settings, sprint_query, sprint_setup, task_usage, workitem_context,
 )
+from yunxiao_core.troubleshoot import main as troubleshoot_main
 
 
 COMMANDS = {
@@ -23,6 +24,7 @@ COMMANDS = {
     "git-deliver": (git_delivery.main, "用本机 Git 推送功能分支或按预检结果合入迭代测试分支"),
     "gitlab-mr": (gitlab_mr.main, "只读查询 GitLab 合并请求、评审列表和差异"),
     "jenkins-build": (jenkins_build.main, "读取 Jenkins Job 的最新或指定构建"),
+    "troubleshoot": (troubleshoot_main, "只读排查测试和生产环境的应用日志与请求链路"),
     "closeout": (commands.closeout_main, "跨迭代父项预检及收尾"),
     "effort": (commands.effort_main, "工时对账及本人补登"),
     "release": (release.main, "核实指定修复与部署验收证据"),

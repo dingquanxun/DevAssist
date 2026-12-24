@@ -23,6 +23,7 @@ class Settings:
     development_project: Optional[str] = None
     explicit_gitlab_host: bool = False
     jenkins_jobs: dict[str, str] = field(default_factory=dict)
+    troubleshooting: dict = field(default_factory=dict)
 
 
 @lru_cache(maxsize=1)
@@ -57,7 +58,7 @@ def settings():
             or any(not app.strip() or not isinstance(url, str) or not url.strip() for app, url in jobs.items())):
         raise ValueError("jenkinsJobs 应为应用名到 Jenkins Job 链接的 JSON 对象。")
     return Settings(host.strip().lower(), *projects, explicit_gitlab_host="gitlabHost" in values,
-                    jenkins_jobs=jobs)
+                    jenkins_jobs=jobs, troubleshooting=values.get("troubleshooting", {}))
 
 
 def main(argv=None, *, prog=None):

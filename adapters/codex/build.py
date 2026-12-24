@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Assemble a self-contained local Codex plugin from the shared sources."""
 
+import argparse
 from pathlib import Path
 import shutil
 import sys
 from tempfile import TemporaryDirectory
+from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile, ZipInfo
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -70,9 +72,42 @@ def build():
     return OUTPUT
 
 
+def refresh_workshop(bundle):
+    """Replace the packaged plugin and installer, preserving the offline lessons."""
+    archive = ROOT / "docs/workshop/DevAssist-workshop.zip"
+    prefix = "DevAssist-workshop/"
+    plugin = prefix + "plugins/devassist/"
+    with TemporaryDirectory(dir=archive.parent) as directory:
+        staged = Path(directory) / archive.name
+        with ZipFile(archive) as old, ZipFile(staged, "w", compression=ZIP_DEFLATED) as new:
+            for info in old.infolist():
+                if info.filename.startswith(plugin):
+                    continue
+                relative = info.filename.removeprefix(prefix)
+                if relative in (".claude-plugin/marketplace.json", "scripts/install.py",
+                                "scripts/configure_token.py", "scripts/start_codex.py"):
+                    new.writestr(info, (ROOT / relative).read_bytes())
+                else:
+                    new.writestr(info, old.read(info))
+            for path in sorted(bundle.rglob("*")):
+                if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc":
+                    name = plugin + path.relative_to(bundle).as_posix()
+                    info = ZipInfo(name)
+                    info.external_attr = 0o100644 << 16
+                    new.writestr(info, path.read_bytes(), compress_type=ZIP_DEFLATED)
+        staged.replace(archive)
+    return archive
+
+
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="构建 DevAssist 本地插件")
+    parser.add_argument("--workshop", action="store_true", help="同步更新团队练习包内的插件和安装脚本")
+    args = parser.parse_args()
     try:
-        print(build())
-    except (OSError, RuntimeError, ValueError) as error:
+        bundle = build()
+        print(bundle)
+        if args.workshop:
+            print(refresh_workshop(bundle))
+    except (OSError, RuntimeError, ValueError, BadZipFile) as error:
         print(error, file=sys.stderr)
         sys.exit(1)

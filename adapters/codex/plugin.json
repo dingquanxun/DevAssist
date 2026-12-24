@@ -1,14 +1,14 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "devassist",
-  "version": "0.14.0",
-  "description": "在 Codex 里从云效工作项开始本地开发，用本机 Git 提测，核对 Jenkins 部署记录，生产验收后发起 GitLab 评审。",
+  "version": "0.15.0",
+  "description": "在 Codex 里从云效工作项开始本地开发，用本机 Git 提测，核对 Jenkins 部署记录，排查 UAT 和生产环境问题，生产验收后发起 GitLab 评审。",
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "DevAssist",
         "shortDescription": "Codex 里的本地开发工作流",
-        "longDescription": "从云效工作项核对需求、验收条件和迭代分支。沿用本机 Git 认证，预检通过后按授权合入并推送测试分支。核对生产部署和验收记录后，从生产分支向主干发起 GitLab 合并请求。按云效账号和工作项汇总 Codex 运行时间，按 Agent 和模型查看 Codex、pi、Kimi 与 Antigravity 的 Token 消耗。",
+        "longDescription": "从云效工作项核对需求、验收条件和迭代分支。沿用本机 Git 认证，预检通过后按授权合入并推送测试分支。结合 Elasticsearch、Kubernetes 日志和 Langfuse 只读排查 UAT 与生产故障。核对部署和验收记录后发起 GitLab 合并请求。按账号和工作项汇总 Codex 运行时间，按 Agent 和模型查看 Codex、pi、Kimi 与 Antigravity 的 Token 消耗。",
         "category": "Developer Tools",
         "websiteURL": "https://github.com/dingquanxun/DevAssist",
         "brandColor": "#D4914A",

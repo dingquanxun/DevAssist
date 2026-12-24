@@ -110,11 +110,21 @@ def _linux(action, data, account):
         return result.stdout.rstrip(b"\n")
 
 
+def diagnostic_credential(action, data=b"", *, service, environment):
+    if service not in ("elasticsearch", "langfuse") or environment not in ("uat", "test", "production"):
+        raise ValueError("Invalid diagnostic credential")
+    return _access(action, data, f"{ACCOUNT}-{service}-{environment}")
+
+
 def credential(action, data=b"", *, service="yunxiao"):
     if service not in ("yunxiao", "gitlab", "jenkins", "usage"):
         raise ValueError("Invalid credential service")
     # Keep the original account name so existing Yunxiao logins remain usable.
     account = ACCOUNT if service == "yunxiao" else ACCOUNT + "-" + service
+    return _access(action, data, account)
+
+
+def _access(action, data, account):
     if action not in ("read", "write", "delete"):
         raise ValueError("Invalid credential operation")
     backend = {"darwin": _mac, "win32": _windows, "linux": _linux}.get(sys.platform)

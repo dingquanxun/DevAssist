@@ -34,7 +34,9 @@ https://github.com/dingquanxun/DevAssist
 
 看到 `devassist@devassist-local` 已启用，先留着 Codex 返回的配置命令。遇到授权提示时，先核对来源和要执行的命令。
 
-**安装时不会上传用量。** 0.14.0 沿用已登录的云效账号，正式开工或手动关联任务后才开始统计。安装脚本会提示本机记录哪些信息，以及这个版本是否配置了统一上报地址。升级会保留原有上传设置。想确认本机实际状态，可在 Codex 里说「只查团队上传状态，不补传」。[查看用量与上传设置](#团队用量怎么上报)
+**0.15.0 新增[环境排查](#排查-uat-和生产环境的问题)。** 生产优先查 Elasticsearch，UAT 优先分析集群管理页下载的日志。离线分析无需配置服务账号或安装 kubectl。
+
+**安装时不会上传用量。** 沿用已登录的云效账号，正式开工或手动关联任务后才开始统计。安装脚本会提示本机记录哪些信息，以及这个版本是否配置了统一上报地址。升级会保留原有上传设置。想确认本机实际状态，可在 Codex 里说「只查团队上传状态，不补传」。[查看用量与上传设置](#团队用量怎么上报)
 
 ### 已经能推代码，还要重新配 Git 吗？
 
@@ -123,10 +125,37 @@ python3 scripts/configure_token.py --service yunxiao
 | 查评论或发布进展 | `$devassist:task-comments 给 <工作项链接> 发布评论「联调已通过，待测试环境回归」。` |
 | 查 GitLab 合并请求 | `$devassist:gitlab 核对 <GitLab MR 链接> 的状态、源分支和目标分支。` |
 | 查 Jenkins 构建 | `$devassist:yunxiao-workflow 查 <迭代链接> 里 Web 的 test 分支及最新匹配的 Jenkins 构建，Job 是 <Jenkins Job 链接>。` |
+| 排查测试或生产故障 | `$devassist:troubleshoot UAT 的 API 在北京时间 <日期和时间> 返回 504。用集群管理页下载的 <日志文件> 和 <Langfuse trace 链接> 查失败环节，对照实际部署的代码。` |
 
 需要排查 Flow 时，可以用 `$devassist:yunxiao-workflow` 查询指定流水线的运行记录和失败日志。
 
 产品需求来自业务需求池，技术需求在研发项目承接时关联原需求。拆分后可以继续要求把草稿写成子任务，再安排排期。跨项目汇总按实际迭代 ID 查工作项，工时字段和完成状态按各工作项所在项目的配置处理。收尾缺少实际工时的任务会列为待补。
+
+### 排查 UAT 和生产环境的问题
+
+说清楚环境、应用、现象和发生时间。手里有请求 ID、trace、Pod 名或日志文件，直接带上。DevAssist 只读排查，按时间列出异常、状态码、耗时和证据位置。有实际运行版本时，再对照对应提交的代码。
+
+- **UAT**　「今天北京时间 9 点订单接口超时。去 UAT 集群管理页下载 API 的容器日志，按请求 ID 查一下。Pod 重启过，也看一下上一个容器。」
+- **生产**　「生产的请求 `req-example` 返回 504。查 12 月 22 日北京时间 9 点前后五分钟的 Elasticsearch 日志，找到关联 trace 后核对 Langfuse，看看时间花在哪里。」
+
+**有下载文件就可以离线查**。把集群日志、Kibana CSV 或 Langfuse trace JSON 的本地路径交给 Codex。下面两条命令分别按请求 ID 找到 trace，再用日志里实际出现的 trace ID 串起两个文件。
+
+```bash
+python3 yunxiao_cli.py troubleshoot --env uat --log pod.log.gz --request-id req-example
+python3 yunxiao_cli.py troubleshoot --env uat --log pod.log.gz --log trace.json --trace-id trace-example
+```
+
+**生产默认先查 Elasticsearch（ES）**。给出时间段和请求 ID 或应用名即可。没有 ES API 权限时，可通过已授权的 Kibana Discover 查看生产日志。按需用 Langfuse 补查链路，或从已登录的 Kubernetes Dashboard 下载容器日志。UAT 优先使用管理页下载物。两种环境都无需集群直连权限，已有直连权限时可选用 `kubectl logs`。
+
+按[环境与账号配置](skills/troubleshoot/references/sources.md)登记入口，用 `--sources` 查看本环境配置。每次在线查询限定一个环境和一段带时区的时间，最长 24 小时。明确指定 `--log`、`--pod` 或 `--langfuse` 时只查指定来源，需要同时查 ES 再加 `--es`。
+
+```bash
+python3 yunxiao_cli.py troubleshoot --env production --sources
+python3 yunxiao_cli.py troubleshoot --env production --request-id req-example \
+  --start 2026-12-22T08:55:00+08:00 --end 2026-12-22T09:05:00+08:00
+```
+
+若报告显示 `partial`，请看各来源的错误或跳过数量。文件缺少环境标签时，先核对下载来源。只看到构建成功、某次超时或日志断流时，仍需继续核实实际版本和具体原因。[查看排查技能](skills/troubleshoot/SKILL.md)
 
 ### 登记迭代的 test 分支
 
@@ -488,4 +517,4 @@ Codex 加载技能，技能通过共享命令行调用共用的云效、GitLab �
 | [adapters/codex/](adapters/codex/) | Codex 插件清单、打包脚本和 [DevAssist 图标](adapters/codex/assets/logo.svg)。 |
 | [.claude-plugin/marketplace.json](.claude-plugin/marketplace.json) | Codex 用于发现本地插件的兼容清单。 |
 
-构建脚本将共享源码和 Codex 清单打包到 `plugins/devassist/`。包内原有 `skills/yunxiao-workflow/scripts/` 命令继续转发给共用业务包。
+构建脚本将共享源码和 Codex 清单打包到 `plugins/devassist/`。包内原有 `skills/yunxiao-workflow/scripts/` 命令继续转发给共用业务包。更新团队练习包时运行 `python3 adapters/codex/build.py --workshop`，同步插件和安装脚本，保留原有离线演练。

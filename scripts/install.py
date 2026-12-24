@@ -233,6 +233,8 @@ def main(argv=None):
         return 1
     print(f"DevAssist {version} 已启用，依赖、构建和安装文件核对通过。")
     print(f"插件 {PLUGIN}，在新对话中使用 ${NAME}:agent-start。")
+    print(f"用 ${NAME}:troubleshoot 只读排查环境问题。生产优先查 Elasticsearch，"
+          "UAT 可离线分析集群管理页下载的日志，无需安装 kubectl。")
     from yunxiao_core.usage_service import SERVICE_URL
     print("正式开工或手动关联任务后，本机记录云效用户 ID、组织名称、设备 ID、工作项 ID、编号和标题，"
           "统计 Codex 运行时长、Token、模型和状态。不会自动登记云效工时。")
